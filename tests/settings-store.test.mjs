@@ -44,9 +44,11 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', haloEnabled: 'yes', sidebarRunningTone: 'neon' });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', haloEnabled: 'yes', sidebarRunningTone: 'neon' });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
+    assert.equal(store.get().indicatorPalette, 'semantic');
+    assert.equal(store.get().indicatorShowLabels, false);
     assert.equal(store.get().haloEnabled, false);
     assert.equal(store.get().contextRingEnabled, false);
     assert.equal(store.get().sidebarRunningEnabled, true);

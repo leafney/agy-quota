@@ -7,6 +7,7 @@ import {
   formatResetCountdown,
   formatWeeklyPaceLines,
   resolveHaloTone,
+  resolveIndicatorItemColor,
   resolveIndicatorItems,
   resolveModelQuotaGroup,
   resolveSingleWindow,
@@ -59,6 +60,15 @@ test('resolveHaloTone respects threshold boundaries and monochrome mode', () => 
   assert.equal(resolveHaloTone(0.19, 'semantic').level, 'critical');
   assert.equal(resolveHaloTone(0, 'semantic').level, 'critical');
   assert.equal(resolveHaloTone(0.8, 'monochrome').color, 'currentColor');
+});
+
+test('resolveIndicatorItemColor handles semantic and fixed dual-color palettes', () => {
+  assert.equal(resolveIndicatorItemColor({ window: '5h', fraction: 0.15 }, 'semantic'), '#EF4444');
+  assert.equal(resolveIndicatorItemColor({ window: '5h', fraction: 0.15 }, 'ocean', false), '#10B981');
+  assert.equal(resolveIndicatorItemColor({ window: 'weekly', fraction: 0.15 }, 'ocean', false), '#38BDF8');
+  assert.equal(resolveIndicatorItemColor({ window: 'weekly', fraction: 0.8 }, 'ocean', true), '#0284C7');
+  assert.equal(resolveIndicatorItemColor({ window: 'weekly', fraction: 0.8 }, 'aurora', false), '#A78BFA');
+  assert.equal(resolveIndicatorItemColor({ window: 'weekly', fraction: 0.8 }, 'sunset', false), '#F59E0B');
 });
 
 test('resolveSingleWindow and resolveIndicatorItems handle auto, both, and single-window modes', () => {
