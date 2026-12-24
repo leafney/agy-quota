@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  classifySidebarConversationState,
   formatCompactTokens,
   formatPercent,
   formatResetCountdown,
@@ -27,6 +28,17 @@ test('formatCompactTokens formats token counts cleanly', () => {
   assert.equal(formatCompactTokens(83400), '83.4K');
   assert.equal(formatCompactTokens(200000), '200K');
   assert.equal(formatCompactTokens(1048576), '1.05M');
+});
+
+test('classifySidebarConversationState distinguishes running, waiting, and idle conversations', () => {
+  assert.equal(classifySidebarConversationState(null), 'idle');
+  assert.equal(classifySidebarConversationState({ status: 1 }), 'idle');
+  assert.equal(classifySidebarConversationState({ status: 2 }), 'running');
+  assert.equal(classifySidebarConversationState({ status: 1, hasRunningSubagents: true }), 'running');
+  assert.equal(classifySidebarConversationState({ status: 2, waitingSteps: [1] }), 'waiting');
+  assert.equal(classifySidebarConversationState({ status: 4 }), 'waiting');
+  assert.equal(classifySidebarConversationState({ status: 2, killed: true }), 'idle');
+  assert.equal(classifySidebarConversationState({ status: 2, annotations: { archived: true } }), 'idle');
 });
 
 test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and unknown models', () => {
