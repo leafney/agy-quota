@@ -1,9 +1,9 @@
 {
   "name": "agy-quota",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Minimal Antigravity plugin for composer quota indicator, quota popover, and composer quota halo.",
+  "description": "Minimal Antigravity plugin for context ring, composer quota indicator, quota popover, and composer quota halo.",
   "engines": {
     "node": ">=22.13.0"
   },

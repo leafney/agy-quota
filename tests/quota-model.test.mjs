@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatCompactTokens,
+  formatPercent,
   formatResetCountdown,
   formatWeeklyPaceLines,
   resolveHaloTone,
@@ -10,6 +12,22 @@ import {
   summarizeQuotaGroups,
   weeklyPaceSummary
 } from '../lib/quota-model.mjs';
+
+test('formatPercent supports 0, 1, and 2 decimal places', () => {
+  assert.equal(formatPercent(0.8326, 0), '83%');
+  assert.equal(formatPercent(0.8326, 1), '83.3%');
+  assert.equal(formatPercent(0.8326, 2), '83.26%');
+  assert.equal(formatPercent(1, 2), '100.00%');
+  assert.equal(formatPercent(null, 1), '--');
+});
+
+test('formatCompactTokens formats token counts cleanly', () => {
+  assert.equal(formatCompactTokens(0), '0');
+  assert.equal(formatCompactTokens(850), '850');
+  assert.equal(formatCompactTokens(83400), '83.4K');
+  assert.equal(formatCompactTokens(200000), '200K');
+  assert.equal(formatCompactTokens(1048576), '1.05M');
+});
 
 test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and unknown models', () => {
   const groups = [{ key: 'gemini' }, { key: 'claude' }];

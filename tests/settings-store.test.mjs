@@ -16,14 +16,20 @@ test('settings-store defaults to English and persists valid updates atomically',
 
     let notified = null;
     store.subscribe(next => { notified = next; });
-    store.update({ language: 'zh-CN', haloTone: 'monochrome', unknownField: 'ignored' });
+    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', unknownField: 'ignored' });
 
+    assert.equal(notified.enabled, false);
     assert.equal(notified.language, 'zh-CN');
+    assert.equal(notified.decimalPlaces, 2);
+    assert.equal(notified.contextRingEnabled, false);
     assert.equal(notified.haloTone, 'monochrome');
     assert.equal('unknownField' in notified, false);
 
     const reloaded = createSettingsStore(file);
+    assert.equal(reloaded.get().enabled, false);
     assert.equal(reloaded.get().language, 'zh-CN');
+    assert.equal(reloaded.get().decimalPlaces, 2);
+    assert.equal(reloaded.get().contextRingEnabled, false);
     assert.equal(reloaded.get().haloTone, 'monochrome');
   } finally {
     rmSync(dir, { recursive: true, force: true });
