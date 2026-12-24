@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  formatResetCountdown,
+  formatWeeklyPaceLines,
+  resolveHaloTone,
+  resolveIndicatorItems,
+  resolveModelQuotaGroup,
+  resolveSingleWindow,
+  summarizeQuotaGroups,
+  weeklyPaceSummary
+} from '../lib/quota-model.mjs';
+
+test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and unknown models', () => {
+  const groups = [{ key: 'gemini' }, { key: 'claude' }];
+  assert.equal(resolveModelQuotaGroup('Gemini Neon Medium', groups), 'gemini');
+  assert.equal(resolveModelQuotaGroup('Claude Sonnet 4', groups), 'claude');
+  assert.equal(resolveModelQuotaGroup('GPT-5', groups), 'claude');
+  assert.equal(resolveModelQuotaGroup('Orchestrator (Neon)', groups), 'gemini');
+  assert.equal(resolveModelQuotaGroup('Orchestrator (Claude)', groups), 'claude');
+  assert.equal(resolveModelQuotaGroup('Custom Unknown', groups), '');
+});
+
+test('resolveHaloTone respects threshold boundaries and monochrome mode', () => {
+  assert.equal(resolveHaloTone(0.5, 'semantic').level, 'ok');
+  assert.equal(resolveHaloTone(0.5, 'semantic').color, '#10B981');
+  assert.equal(resolveHaloTone(0.49, 'semantic').level, 'warning');
+  assert.equal(resolveHaloTone(0.2, 'semantic').level, 'warning');
+  assert.equal(resolveHaloTone(0.19, 'semantic').level, 'critical');
+  assert.equal(resolveHaloTone(0, 'semantic').level, 'critical');
+  assert.equal(resolveHaloTone(0.8, 'monochrome').color, 'currentColor');
+});
+
+test('resolveSingleWindow and resolveIndicatorItems handle auto, both, and single-window modes', () => {
+  const now = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const [group] = summarizeQuotaGroups([
+    {
+      displayName: 'Gemini',
+      buckets: [
+        { bucketId: 'gemini_5h', remainingFraction: 0.98, resetTimeMs: now + 4 * 3600_000 },
+        { bucketId: 'gemini_weekly', remainingFraction: 0.81, resetTimeMs: now + 4 * 86400_000 }
+      ]
+    }
+  ], now);
+
+  assert.equal(resolveSingleWindow(group, 'auto').window, 'weekly');
+  assert.equal(resolveSingleWindow(group, 'auto').pct, 81);
+  assert.equal(resolveSingleWindow(group, '5h').pct, 98);
+  assert.equal(resolveSingleWindow(group, 'weekly').pct, 81);
+
+  const both = resolveIndicatorItems(group, 'both');
+  assert.equal(both.length, 2);
+  assert.deepEqual(both.map(x => [x.window, x.pct]), [['5h', 98], ['weekly', 81]]);
+});
+
+test('weeklyPaceSummary computes day index, surplus, deficit, and projection', () => {
+  const now = Date.UTC(2026, 11, 24, 12, 0, 0);
+  // 4 days 2 hours remaining -> ~2.9 days elapsed -> Day 3 / 7
+  const resetTimeMs = now + (4 * 24 + 2) * 3600_000;
+  const pace = weeklyPaceSummary({ window: 'weekly', fraction: 0.81, resetTimeMs }, now);
+  assert.ok(pace);
+  assert.equal(pace.dayIndex, 3);
+  assert.equal(pace.totalDays, 7);
+  assert.ok(pace.deltaPct > 20);
+  assert.equal(pace.willLastUntilReset, true);
+
+  const zhLines = formatWeeklyPaceLines(pace, 'zh-CN');
+  assert.equal(zhLines.leftTop, '第 3 / 7 天');
+  assert.match(zhLines.rightTop, /^结余 \+\d+%$/);
+  assert.equal(zhLines.rightBottom, '预计可撑至重置');
+
+  const enLines = formatWeeklyPaceLines(pace, 'en');
+  assert.equal(enLines.leftTop, 'Day 3 / 7');
+  assert.match(enLines.rightTop, /^Surplus \+\d+%$/);
+  assert.equal(enLines.rightBottom, 'Projected to last until reset');
+
+  // Heavy burn: only 20% left on Day 3
+  const fastPace = weeklyPaceSummary({ window: 'weekly', fraction: 0.2, resetTimeMs }, now);
+  assert.equal(fastPace.willLastUntilReset, false);
+  assert.ok(fastPace.deltaPct < -30);
+});
+
+test('formatResetCountdown formats English and Simplified Chinese countdowns', () => {
+  const now = Date.UTC(2026, 11, 24, 12, 0, 0);
+  assert.equal(formatResetCountdown(now + (4 * 60 + 46) * 60_000, now, 'zh-CN'), '4小时46分后');
+  assert.equal(formatResetCountdown(now + (4 * 60 + 46) * 60_000, now, 'en'), 'in 4h 46m');
+  assert.equal(formatResetCountdown(now + (4 * 24 + 2) * 3600_000, now, 'zh-CN'), '4天2小时后');
+  assert.equal(formatResetCountdown(now + (4 * 24 + 2) * 3600_000, now, 'en'), 'in 4d 2h');
+  assert.equal(formatResetCountdown(now + 20_000, now, 'en'), '<1m');
+  assert.equal(formatResetCountdown(now + 20_000, now, 'zh-CN'), '即将重置');
+});

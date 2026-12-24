@@ -1,0 +1,7 @@
+{
+  "name": "agy-quota",
+  "displayName": "Agy Quota",
+  "version": "1.0.0",
+  "description": "Minimal composer quota indicator, full quota popover, and composer quota halo for Antigravity.",
+  "logo": "assets/logo.svg"
+}
