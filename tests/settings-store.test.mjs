@@ -47,7 +47,8 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     store.update({ language: 'fr', indicatorPeriod: 'yearly', haloEnabled: 'yes' });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
-    assert.equal(store.get().haloEnabled, true);
+    assert.equal(store.get().haloEnabled, false);
+    assert.equal(store.get().contextRingEnabled, false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
