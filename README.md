@@ -27,7 +27,7 @@ To launch Antigravity with the local debug port active on the first launch (no s
 Or run directly:
 
 ```sh
-open -a Antigravity --args --remote-debugging-port=9222
+open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0
 ```
 
 ## Uninstall
