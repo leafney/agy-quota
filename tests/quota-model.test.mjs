@@ -6,14 +6,17 @@ import {
   formatPercent,
   formatResetCountdown,
   formatWeeklyPaceLines,
+  hasExpiredQuotaWindow,
   resolveHaloTone,
   resolveIndicatorItemColor,
   resolveIndicatorItems,
   resolveModelQuotaGroup,
   resolveSingleWindow,
+  shouldAdoptReduxQuota,
   summarizeQuotaGroups,
   weeklyPaceSummary
 } from '../lib/quota-model.mjs';
+import { buildRendererInjectionScript } from '../lib/renderer-ui.mjs';
 
 test('formatPercent supports 0, 1, and 2 decimal places', () => {
   assert.equal(formatPercent(0.8326, 0), '83%');
@@ -128,4 +131,38 @@ test('formatResetCountdown formats English and Simplified Chinese countdowns', (
   assert.equal(formatResetCountdown(now + (4 * 24 + 2) * 3600_000, now, 'en'), 'in 4d 2h');
   assert.equal(formatResetCountdown(now + 20_000, now, 'en'), '<1m');
   assert.equal(formatResetCountdown(now + 20_000, now, 'zh-CN'), '即将重置');
+});
+
+test('shouldAdoptReduxQuota prevents stale Redux cache from overwriting fresher live quota', () => {
+  // Cold bootstrap: always adopt when nothing is loaded yet
+  assert.equal(shouldAdoptReduxQuota({ hasExistingGroups: false, reduxFetchedAt: 0, lastSyncedAt: 0 }), true);
+  // Missing Redux timestamp must not overwrite existing synced quota
+  assert.equal(shouldAdoptReduxQuota({ hasExistingGroups: true, reduxFetchedAt: 0, lastSyncedAt: 1000 }), false);
+  // Older or equal Redux snapshot must not overwrite newer live fetch
+  assert.equal(shouldAdoptReduxQuota({ hasExistingGroups: true, reduxFetchedAt: 900, lastSyncedAt: 1000 }), false);
+  assert.equal(shouldAdoptReduxQuota({ hasExistingGroups: true, reduxFetchedAt: 1000, lastSyncedAt: 1000 }), false);
+  // Strictly newer Redux snapshot should be adopted
+  assert.equal(shouldAdoptReduxQuota({ hasExistingGroups: true, reduxFetchedAt: 1500, lastSyncedAt: 1000 }), true);
+});
+
+test('hasExpiredQuotaWindow detects crossed reset boundary for non-full buckets', () => {
+  const now = Date.UTC(2026, 11, 25, 16, 0, 0);
+  assert.equal(hasExpiredQuotaWindow([
+    { fiveH: { fraction: 0.6, resetTimeMs: now - 1000 }, weekly: { fraction: 0.8, resetTimeMs: now + 3600_000 } }
+  ], now), true);
+  assert.equal(hasExpiredQuotaWindow([
+    { fiveH: { fraction: 1, resetTimeMs: now - 1000 }, weekly: { fraction: 0.8, resetTimeMs: now + 3600_000 } }
+  ], now), false);
+  assert.equal(hasExpiredQuotaWindow([
+    { fiveH: { fraction: 0.6, resetTimeMs: now + 60_000 }, weekly: { fraction: 0.8, resetTimeMs: now + 3600_000 } }
+  ], now), false);
+});
+
+test('buildRendererInjectionScript compiles cleanly and preserves refresh feedback hooks', () => {
+  const script = buildRendererInjectionScript({ version: '1.1.0' });
+  assert.doesNotThrow(() => new Function(script));
+  assert.match(script, /EVENT_REFRESH_DEBOUNCE_MS/);
+  assert.match(script, /MIN_SPIN_MS/);
+  assert.match(script, /isOwnMutation/);
+  assert.match(script, /updateRefreshButtonVisual/);
 });
