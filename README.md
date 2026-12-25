@@ -1,28 +1,66 @@
 # Agy Quota
 
-Minimal, zero-dependency Antigravity plugin focused on quota visibility and lightweight status indicators:
+**English** | [简体中文](README_ZH.md)
 
-1. **Composer Context Ring & Popover**: Displays current conversation context usage (`0%` on empty chats) with a compact breakdown popover (compaction badge, used/free tokens, cached context vs new input split).
-2. **Composer Quota Indicator & Popover**: Remaining quota next to the context ring (`Auto`, `5h`, `Weekly`, or `5h + Weekly`), 6 selectable color palettes (`Status`, `Ocean`, `Aurora`, `Coral`, `Sunset`, `Slate`), optional compact period labels (`5h / W`), customizable decimal precision (`0 / 1 / 2`), and a full account quota popover with weekly pace summary and manual refresh.
-3. **Composer Quota Halo**: Outer SVG quota halo around the composer frame (`>=50%` teal, `20%-49%` amber, `<20%` red; `Status Color` or `Monochrome`).
-4. **Sidebar Running Highlight**: Subtle 3px left breathing bar and soft tint on active sidebar conversations (amber when waiting for confirmation).
-5. **Side Panel Controls & Compatibility Guard**: Native Antigravity Aux Pane with `English` (default) / `简体中文` switching, master enable toggle, CDP status, one-click auto-port relaunch, optional circuit-breaker-protected auto-relaunch, and safe degradation on incompatible Antigravity updates.
+## Overview
+
+**Agy Quota** is a minimal, zero-dependency Antigravity plugin focused on quota visibility and lightweight workspace status indicators. It integrates natively into the Antigravity composer, sidebar, and Aux Pane so you can monitor context usage, remaining 5-hour/weekly quotas, running sessions, and Git branches without leaving your workflow.
+
+- **Zero External Dependencies**: Built with pure Node.js ESM (`>= 22.13`), no `npm install` or build step required.
+- **Native UI Integration**: Subtle overlays around the composer and sidebar, paired with a native Antigravity Aux Pane control panel (`English` / `简体中文`).
+- **Safe Degradation**: Automatically pauses injection when incompatible Antigravity DOM or store changes are detected, leaving native functionality unaffected.
+
+![Agy Quota overview: composer context ring, quota indicator, quota halo, and side panel controls](docs/images/preview-overview.jpg)
+
+![Agy Quota side panel settings: quota halo, sidebar running highlight, workspace/branch bar, and startup options](docs/images/preview-settings.jpg)
+
+---
+
+## Features
+
+### 1. Context Window Ring & Popover
+- Displays the current conversation's context usage right next to the model selector (`0%` on empty chats).
+- Click to open a compact breakdown popover showing compaction count, used/free tokens, and cached context vs. new input split.
+
+### 2. Composer Quota Indicator & Popover
+- Shows remaining model quota beside the context ring with flexible window modes: `5h + Weekly`, `Auto (Lower)`, `5h Limit`, or `Weekly Limit`.
+- Includes 6 selectable color palettes (`Status`, `Ocean`, `Aurora`, `Coral`, `Sunset`, `Slate`), optional compact period labels (`5h / W`), and customizable decimal precision (`0`, `1`, or `2` decimal places).
+- Click to expand the full Account Quota popover with reset countdowns, weekly pace summary (surplus/deficit & daily budget projection), and manual refresh.
+
+### 3. Composer Quota Halo
+- Renders an outer SVG quota halo around the composer frame (`>=50%` teal, `20%-49%` amber, `<20%` red).
+- Supports `5h`, `Auto (Lower)`, or `Weekly` tracking, with `Status Color` or low-distraction `Monochrome` styling.
+
+### 4. Sidebar Running Highlight
+- Highlights active sidebar conversations with a subtle 3px left breathing bar and soft background tint (`Teal` or `Theme Blue`).
+- Automatically switches to amber when a conversation is waiting for confirmation and fades out when idle.
+
+### 5. Composer Workspace & Git Branch Bar
+- Displays the current host (`This Computer`), active workspace folder, and Git branch directly above the composer.
+- Indicates uncommitted changes and lets you click the branch to search and switch local branches quickly.
+
+### 6. Side Panel Controls & Compatibility Guard
+- Native Antigravity Aux Pane (`Quota`) with real-time `English` (default) / `简体中文` switching and a master enable toggle.
+- Built-in CDP connection diagnostics, one-click **Relaunch with Debug Port**, optional circuit-breaker-protected auto-relaunch on cold start, and compatibility guards for Antigravity updates.
+
+---
 
 ## Install with AI Agent
 
 Copy and send the prompt below to any AI coding agent (Antigravity, Claude Code, Codex, etc.) to install or upgrade `agy-quota` automatically:
 
 ```text
-请帮我安装 Agy Quota 插件：https://github.com/leafney/agy-quota
-1. 先阅读项目根目录的 README.md；
-2. 检查本地 Node.js 版本（需要 >= 22.13），优先使用已有 Node.js 运行环境；
-3. 浅克隆仓库到临时目录（git clone --depth 1 https://github.com/leafney/agy-quota）；
-4. 运行项目自带的安装脚本 ./install.sh --json，保留我现有的其他插件、账户设置和聊天记录，不要强制退出当前正在运行的 Antigravity 客户端；
-5. 安装完成后核对 ~/.gemini/config/plugins/agy-quota/.agy-install.json、plugin.json 中的版本号以及 ~/.gemini/config/config.json 中的启用状态并向我汇报；
-6. 最后提醒我重启 Antigravity（或热重载插件）以生效。
+Please install the Agy Quota plugin from: https://github.com/leafney/agy-quota
+1. Read the repository's README.md first.
+2. Check the local Node.js version (must be >= 22.13), preferring the existing Node.js runtime on this machine.
+3. Shallow-clone the repository into a temporary directory (git clone --depth 1 https://github.com/leafney/agy-quota /tmp/agy-quota).
+4. Run the bundled installer script `./install.sh --json`. Preserve all my existing plugins, account settings, and chat history, and do NOT force-quit the currently running Antigravity app.
+5. After installation, verify the version in `~/.gemini/config/plugins/agy-quota/.agy-install.json` and `~/.gemini/config/plugins/agy-quota/plugin.json`, as well as the enabled state in `~/.gemini/config/config.json`, then report the results to me.
+6. Finally, remind me to restart Antigravity (or toggle the plugin in Plugins Manager) to take effect.
 ```
 
-### Standard Agent Execution Steps
+<details>
+<summary>Standard Agent Execution Steps</summary>
 
 Agents installing this plugin should follow these exact steps:
 
@@ -44,21 +82,56 @@ Agents installing this plugin should follow these exact steps:
    - Confirm `~/.gemini/config/config.json` has `plugins["agy-quota"].enabled === true` and preserves all other existing plugins.
 5. **Report to user**:
    - Report the installed version and installation path.
-   - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed). On cold start without a debug port, click **Relaunch with Debug Port** in the `Agy Quota` side panel or use `./launch-antigravity.sh`.
+   - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed). On cold start without a debug port, click **Relaunch with Debug Port** in the `Quota` side panel or use `./launch-antigravity.sh`.
 
-## Manual Install
+</details>
 
-Requires Node.js >= 22.13:
+---
+
+## Manual Installation
+
+If you prefer to download the source code and install manually, follow these steps:
+
+### 1. Check Prerequisites
+Ensure Node.js `>= 22.13.0` is installed:
+
+```sh
+node -v
+```
+
+### 2. Download the Source Code
+Clone the repository (or download and extract the ZIP archive from GitHub):
+
+```sh
+git clone https://github.com/leafney/agy-quota.git
+cd agy-quota
+```
+
+### 3. Run the Installer
+Run the install script from the project root:
 
 ```sh
 ./install.sh
 ```
 
-Restart Antigravity once after installation. Other plugins, accounts, and chat history are preserved.
+Or via npm scripts:
 
-## Zero-Relaunch Startup (macOS)
+```sh
+npm run install-plugin
+```
 
-To launch Antigravity with an auto-assigned local debug port on the first launch (no second restart, avoids port 9222 conflicts, survives official app updates):
+The installer will:
+- Copy plugin files into `~/.gemini/config/plugins/agy-quota/`.
+- Write installation metadata to `~/.gemini/config/plugins/agy-quota/.agy-install.json`.
+- Register and enable `agy-quota` in `~/.gemini/config/config.json` while preserving all other plugins, accounts, and chat history.
+
+### 4. Restart Antigravity
+Restart Antigravity once after installation for the plugin to load. If you are upgrading an existing installation, toggling `agy-quota` off and back on in **Plugins Manager** also reloads it.
+
+### Zero-Relaunch Startup (macOS, Optional)
+`agy-quota` communicates with Antigravity via its local CDP debug port. If Antigravity is opened without a debug port, you can click **Relaunch with Debug Port** inside the `Quota` side panel.
+
+To start Antigravity directly with an auto-assigned debug port on first launch (no second restart, avoids port `9222` conflicts, and survives official app updates):
 
 ```sh
 ./launch-antigravity.sh
@@ -70,16 +143,90 @@ Or run directly:
 open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0
 ```
 
+---
+
 ## Uninstall
 
+### Option 1: Uninstall with AI Agent
+
+Copy and send the prompt below to an AI coding agent:
+
+```text
+Please uninstall the Agy Quota plugin from my machine:
+1. If a local agy-quota repository is available, run `./uninstall.sh --json`; otherwise remove `~/.gemini/config/plugins/agy-quota` and delete the `"agy-quota"` entry from `plugins` in `~/.gemini/config/config.json` while preserving all other plugins and settings.
+2. Keep my saved settings in `~/.gemini/antigravity/plugin_data/agy-quota/` unless I ask to remove data (pass `--remove-data` or remove that directory if a full cleanup is requested).
+3. Do NOT force-quit Antigravity. Confirm the cleanup result and remind me to restart Antigravity to finish unloading the plugin.
+```
+
+### Option 2: Manual Uninstall
+
+From the source directory:
+
 ```sh
+# Uninstall plugin only (keep saved settings)
 ./uninstall.sh
+
+# Uninstall plugin and remove saved settings (~/.gemini/antigravity/plugin_data/agy-quota/)
+./uninstall.sh --remove-data
 ```
 
-Pass `--remove-data` to also remove saved settings in `~/.gemini/antigravity/plugin_data/agy-quota/`.
+If you no longer have the source directory locally:
+1. Delete `~/.gemini/config/plugins/agy-quota/`.
+2. Remove the `"agy-quota"` key under `plugins` in `~/.gemini/config/config.json`.
+3. *(Optional)* Delete `~/.gemini/antigravity/plugin_data/agy-quota/` to clear saved preferences.
+4. Restart Antigravity to complete cleanup.
 
-## Test
+---
 
-```sh
-npm test
-```
+## Development & Customization
+
+`agy-quota` has zero runtime dependencies and no bundler/transpiler step—everything runs directly on native Node.js ESM (`>= 22.13.0`).
+
+### Project Structure
+
+| Path | Responsibility |
+| --- | --- |
+| `plugin.json` | Antigravity plugin manifest (`name`, `version`, `logo`). |
+| `sidecars/quota/sidecar.json` | Sidecar process and Aux Pane UI registration. |
+| `sidecars/quota/main.mjs` | Sidecar entrypoint wiring settings store, CDP injector, relaunch controller, and Aux Pane HTTP server. |
+| `lib/cdp-injector.mjs` | Local CDP discovery, WebSocket connection, script injection, and health/compatibility state machine. |
+| `lib/renderer-ui.mjs` | Injected browser overlay UI (context ring, quota indicator & popover, quota halo, sidebar running highlight, workspace & Git branch bar). |
+| `lib/quota-model.mjs` | Quota parsing, 5h/weekly window aggregation, and pace/budget projection logic. |
+| `lib/context-reader.mjs` | Conversation context token and compaction metrics reader. |
+| `lib/git-context.mjs` | Workspace folder resolution, Git branch listing, dirty status check, and branch switching. |
+| `lib/sidecar-panel.mjs` | Aux Pane web UI and local HTTP API for reading/updating settings and triggering relaunch/recheck. |
+| `lib/settings-store.mjs` | Default settings schema, sanitization, and atomic JSON persistence (`settings.json`). |
+| `lib/i18n.mjs` | Localization catalog (`en` and `zh-CN`) for both side panel and injected UI. |
+| `lib/launcher-control.mjs` | Antigravity version detection and circuit-breaker-protected debug-port relaunch logic. |
+| `lib/plugin-lifecycle.mjs` | Installer/uninstaller copy whitelist (`COPY_ITEMS`) and `config.json` management. |
+| `lib/paths.mjs` | Cross-platform Antigravity data directory, `DevToolsActivePort`, and plugin installation paths. |
+| `tests/*.test.mjs` | Unit tests built with Node's native `node:test` runner. |
+
+### Local Development Workflow
+
+1. **Edit source files** in `lib/` or `sidecars/quota/`.
+2. **Run unit tests**:
+   ```sh
+   npm test
+   ```
+3. **Test install/uninstall in an isolated sandbox** (optional, does not touch your real `~/.gemini`):
+   ```sh
+   ./install.sh --home /tmp/agy-quota-sandbox --json
+   ./uninstall.sh --home /tmp/agy-quota-sandbox --remove-data --json
+   ```
+4. **Deploy local changes to Antigravity**:
+   ```sh
+   ./install.sh
+   ```
+   Then toggle `agy-quota` off and on in Antigravity's **Plugins Manager** (or restart Antigravity) to reload the updated sidecar and overlays.
+
+### Notes for Customizing & Packaging
+- **Adding new settings**: Define defaults and validation in `lib/settings-store.mjs`, add translations in `lib/i18n.mjs`, wire UI controls in `lib/sidecar-panel.mjs`, and consume the setting in `lib/renderer-ui.mjs` or `lib/cdp-injector.mjs`.
+- **Adding new top-level files/directories**: Update `COPY_ITEMS` in `lib/plugin-lifecycle.mjs` if they must be bundled into `~/.gemini/config/plugins/agy-quota/`.
+- **Bumping the version**: Keep the version string in sync across `package.json`, `plugin.json`, and `sidecars/quota/sidecar.json` (`AGY_QUOTA_VERSION`).
+
+---
+
+## Acknowledgements
+
+- Thanks to [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) for the inspiration and reference.
