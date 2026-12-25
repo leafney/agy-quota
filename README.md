@@ -10,13 +10,13 @@ Minimal, zero-dependency Antigravity plugin focused on quota visibility and ligh
 
 ## Install with AI Agent
 
-Copy and send the prompt below to any AI coding agent (Antigravity, Claude Code, Codex, etc.) to install or upgrade `agy-quota` automatically. Replace `<repo-url-or-local-path>` with the Git repository URL or local project path:
+Copy and send the prompt below to any AI coding agent (Antigravity, Claude Code, Codex, etc.) to install or upgrade `agy-quota` automatically:
 
 ```text
-请帮我安装 Agy Quota 插件：<repo-url-or-local-path>
+请帮我安装 Agy Quota 插件：https://github.com/leafney/agy-quota
 1. 先阅读项目根目录的 README.md；
 2. 检查本地 Node.js 版本（需要 >= 22.13），优先使用已有 Node.js 运行环境；
-3. 如果提供的是 Git 仓库地址，先浅克隆到临时目录（git clone --depth 1）；如果是本地目录则直接使用；
+3. 浅克隆仓库到临时目录（git clone --depth 1 https://github.com/leafney/agy-quota）；
 4. 运行项目自带的安装脚本 ./install.sh --json，保留我现有的其他插件、账户设置和聊天记录，不要强制退出当前正在运行的 Antigravity 客户端；
 5. 安装完成后核对 ~/.gemini/config/plugins/agy-quota/.agy-install.json、plugin.json 中的版本号以及 ~/.gemini/config/config.json 中的启用状态并向我汇报；
 6. 最后提醒我重启 Antigravity（或热重载插件）以生效。
@@ -32,7 +32,7 @@ Agents installing this plugin should follow these exact steps:
    ```
 2. **Obtain source** (skip if already in a local clone):
    ```sh
-   git clone --depth 1 <repo-url> /tmp/agy-quota
+   git clone --depth 1 https://github.com/leafney/agy-quota /tmp/agy-quota
    cd /tmp/agy-quota
    ```
 3. **Run the unified installer** (never force-quit Antigravity):
