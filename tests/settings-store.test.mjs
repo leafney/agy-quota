@@ -53,6 +53,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     assert.equal(store.get().contextRingEnabled, false);
     assert.equal(store.get().sidebarRunningEnabled, true);
     assert.equal(store.get().sidebarRunningTone, 'teal');
+    assert.equal(store.get().composerGitBarEnabled, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
