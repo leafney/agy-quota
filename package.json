@@ -10,6 +10,9 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "install-plugin": "node scripts/install.mjs",
-    "uninstall-plugin": "node scripts/uninstall.mjs"
+    "uninstall-plugin": "node scripts/uninstall.mjs",
+    "version:bump": "node scripts/version-bump.mjs",
+    "version:check": "node scripts/version-bump.mjs --check",
+    "release:build": "node scripts/build-release.mjs"
   }
 }
