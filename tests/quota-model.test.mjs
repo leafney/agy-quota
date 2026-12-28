@@ -178,6 +178,7 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   const html = renderPanelHtml({ version: '1.1.0' });
   assert.match(html, /autoUpdateCheckEnabled/);
   assert.match(html, /composerUpdateBadgeEnabled/);
+  assert.ok(html.indexOf('id="secStartup"') > 0 && html.indexOf('id="secStartup"') < html.indexOf('id="secGeneral"'));
   assert.match(html, /\/api\/update\/check/);
   assert.match(html, /\/api\/update\/apply/);
   assert.match(html, /\/api\/update\/dismiss/);
