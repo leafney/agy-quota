@@ -83,7 +83,8 @@ Agents installing this plugin should follow these exact steps:
    - Confirm `~/.gemini/config/config.json` has `plugins["agy-quota"].enabled === true` and preserves all other existing plugins.
 5. **Report to user**:
    - Report the installed version and installation path.
-   - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed). On cold start without a debug port, click **Relaunch with Debug Port** in the `Quota` side panel or use `./launch-antigravity.sh`.
+   - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed).
+   - Tell the user to open the plugin settings panel from the **top-right auxiliary pane dropdown (`+`) → `Quota`** (NOT the left sidebar **Plugins** page, which only manages enable/disable status), then click **Relaunch with Debug Port** and optionally enable **Auto-relaunch when debug port is missing** right below the status bar.
 
 </details>
 
@@ -130,8 +131,17 @@ The installer will:
 - Write installation metadata to `~/.gemini/config/plugins/agy-quota/.agy-install.json`.
 - Register and enable `agy-quota` in `~/.gemini/config/config.json` while preserving all other plugins, accounts, and chat history.
 
-### 4. Restart Antigravity
+### 4. Restart Antigravity & First-Time Setup
 Restart Antigravity once after installation for the plugin to load. If you are upgrading an existing installation, toggling `agy-quota` off and back on in **Plugins Manager** also reloads it.
+
+#### Opening the Plugin Settings Panel (Important)
+- Open the **`Quota`** settings panel from the **top-right auxiliary pane dropdown / `+` button** in Antigravity (as shown in the screenshots at the top of this page).
+- **Do NOT look for settings in the left sidebar's `Plugins` menu** — the left sidebar only opens the Plugins Manager (enable/disable/uninstall), not the `Agy Quota` settings UI.
+
+#### Recommended First-Time Configuration
+1. **Enable the local debug port**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** right in the `Quota` panel.
+2. **Enable auto-relaunch on cold start (Recommended for beginners)**: Turn on **Startup & Launch → Auto-relaunch when debug port is missing** located directly below the top status card so future cold starts connect automatically (circuit-breaker protected).
+3. **Customize appearance & preferences**: Switch UI language (`English` / `简体中文`) and toggle context ring, quota indicator palettes, quota halo, workspace/branch bar, or update notifications to match your workflow.
 
 ### Zero-Relaunch Startup (macOS, Optional)
 `agy-quota` communicates with Antigravity via its local CDP debug port. If Antigravity is opened without a debug port, you can click **Relaunch with Debug Port** inside the `Quota` side panel.
