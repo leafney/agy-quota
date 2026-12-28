@@ -41,7 +41,7 @@
 
 ### 6. Side Panel Controls, Auto-Update & Compatibility Guard
 - Native Antigravity Aux Pane (`Quota`) with real-time `English` (default) / `简体中文` switching and a master enable toggle.
-- Built-in CDP connection diagnostics, one-click **Relaunch with Debug Port**, optional circuit-breaker-protected auto-relaunch on cold start, and compatibility guards for Antigravity updates.
+- Built-in CDP connection diagnostics, macOS one-click **Relaunch with Debug Port** & circuit-breaker-protected auto-relaunch, Windows **Desktop Launch Shortcut** (`Antigravity (Quota)`), and compatibility guards for Antigravity updates.
 - **Cross-Platform Auto-Update (macOS / Linux / Windows)**: Silently checks GitHub Releases' static `latest.json` once every 24 hours (no REST API rate limits; toggleable via Switch). Supports one-click in-app update with SHA256 verification and automatic rollback, plus an optional **Composer Update Indicator** toggle (off by default) that adds a red dot at the center of the quota rings and a clickable update bar at the top of the quota popover.
 
 ---
@@ -84,7 +84,7 @@ Agents installing this plugin should follow these exact steps:
 5. **Report to user**:
    - Report the installed version and installation path.
    - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed).
-   - Tell the user to open the plugin settings panel from the **top-right auxiliary pane dropdown (`+`) → `Quota`** (NOT the left sidebar **Plugins** page, which only manages enable/disable status), then click **Relaunch with Debug Port** and optionally enable **Auto-relaunch when debug port is missing** right below the status bar.
+   - Tell the user to open the plugin settings panel from the **top-right auxiliary pane dropdown (`+`) → `Quota`** (NOT the left sidebar **Plugins** page, which only manages enable/disable status), then enable the local debug port: on macOS click **Relaunch with Debug Port** (and optionally turn on **Auto-relaunch when debug port is missing**); on Windows click **Create Desktop Shortcut** (or turn on **Desktop Launch Shortcut (Windows)**), quit Antigravity completely including tray, and reopen from the **`Antigravity (Quota)`** Desktop shortcut.
 
 </details>
 
@@ -139,11 +139,11 @@ Restart Antigravity once after installation for the plugin to load. If you are u
 - **Do NOT look for settings in the left sidebar's `Plugins` menu** — the left sidebar only opens the Plugins Manager (enable/disable/uninstall), not the `Agy Quota` settings UI.
 
 #### Recommended First-Time Configuration
-1. **Enable the local debug port**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** right in the `Quota` panel (supported on both macOS and Windows).
-2. **Enable auto-relaunch or Desktop Launch Shortcut**:
-   - Turn on **Startup & Launch → Auto-relaunch when debug port is missing** right below the status card so future cold starts connect automatically (circuit-breaker protected).
-   - **Windows**: You can also turn on **Startup & Launch → Desktop Launch Shortcut (Windows)** (off by default) to automatically create an **`Antigravity (Quota)`** shortcut on your Desktop that launches with `--remote-debugging-port=0` (supports pinning to Taskbar; turning the switch off removes the shortcut automatically).
-3. **Customize appearance & preferences**: Switch UI language (`English` / `简体中文`) and toggle context ring, quota indicator palettes, quota halo, workspace/branch bar, or update notifications to match your workflow.
+1. **Enable the local debug port**:
+   - **macOS**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** in the `Quota` panel, and optionally turn on **Startup & Launch → Auto-relaunch when debug port is missing** right below the status card (circuit-breaker protected).
+   - **Windows (Recommended)**: Click **Create Desktop Shortcut** in the top status card (or turn on **Startup & Launch → Desktop Launch Shortcut (Windows)**, off by default). This creates a native **`Antigravity (Quota)`** shortcut on your Desktop that launches directly with `--remote-debugging-port=0` (can be pinned to Taskbar; turning the switch off removes it automatically). Quit Antigravity completely (including any system tray icon) and double-click that Desktop shortcut to launch — no secondary restart needed afterwards.
+   - **Linux**: Quit Antigravity completely and launch it with `antigravity --remote-debugging-port=0`.
+2. **Customize appearance & preferences**: Switch UI language (`English` / `简体中文`) and toggle context ring, quota indicator palettes, quota halo, workspace/branch bar, or update notifications to match your workflow.
 
 ### Zero-Relaunch Startup (macOS, Optional)
 `agy-quota` communicates with Antigravity via its local CDP debug port. If Antigravity is opened without a debug port, you can click **Relaunch with Debug Port** inside the `Quota` side panel.
