@@ -72,51 +72,55 @@ test('version-bump and build-release produce valid cross-platform release bundle
       cpSync(join(REPO_ROOT, item), join(repoCopy, item), { recursive: true });
     }
 
-    const bumped = bumpVersionFiles(repoCopy, 'v1.2.3');
-    assert.equal(bumped.version, '1.2.3');
-    assert.equal(checkVersionParity(repoCopy, 'v1.2.3').ok, true);
-    assert.equal(checkVersionParity(repoCopy, 'v1.9.9').ok, false);
+    const originalPkgVersion = JSON.parse(readFileSync(join(repoCopy, 'package.json'), 'utf8')).version;
 
-    // bumpVersionIfNewer never downgrades and skips when already at target version
-    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.0').updated, false);
-    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.3').updated, false);
-    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.4').updated, true);
-    assert.equal(checkVersionParity(repoCopy, 'v1.2.4').ok, true);
-    // Reset back to v1.2.3 for artifact test below
-    bumpVersionFiles(repoCopy, 'v1.2.3');
-
+    // Building a release for a newer tag stamps ONLY the generated release artifacts,
+    // leaving source manifests completely untouched.
     const outDir = join(work, 'dist');
     const rel = buildReleaseArtifacts({
       rootDir: repoCopy,
       outDir,
-      tag: 'v1.2.3',
+      tag: 'v9.8.7',
       commitSubjects: [
         'feat(update): 实现自动更新检测',
         'fix(quota): 修复弹窗刷新动效'
       ]
     });
 
+    assert.equal(JSON.parse(readFileSync(join(repoCopy, 'package.json'), 'utf8')).version, originalPkgVersion);
     assert.equal(existsSync(rel.tarballPath), true);
     assert.equal(existsSync(rel.zipPath), true);
     assert.equal(existsSync(rel.checksumsPath), true);
     assert.equal(existsSync(rel.manifestPath), true);
     assert.equal(existsSync(rel.notesPath), true);
 
-    // Manifest passes update-manager's strict GitHub schema validation
+    // Manifest passes update-manager's strict GitHub schema validation with tag version
     const manifestJson = JSON.parse(readFileSync(rel.manifestPath, 'utf8'));
     const parsedManifest = parseUpdateManifest(manifestJson);
-    assert.equal(parsedManifest.version, '1.2.3');
+    assert.equal(parsedManifest.version, '9.8.7');
 
-    // Tarball extracts cleanly and includes Windows cmd scripts + READMEs, excluding tests/docs
+    // Tarball extracts cleanly with stamped version inside artifacts, excluding tests/docs
     const extractDir = join(work, 'extracted');
     extractTarGz(rel.tarballPath, extractDir);
-    const extractedRoot = join(extractDir, 'agy-quota-v1.2.3');
-    assert.equal(existsSync(join(extractedRoot, 'plugin.json')), true);
+    const extractedRoot = join(extractDir, 'agy-quota-v9.8.7');
+    assert.equal(JSON.parse(readFileSync(join(extractedRoot, 'package.json'), 'utf8')).version, '9.8.7');
+    assert.equal(JSON.parse(readFileSync(join(extractedRoot, 'plugin.json'), 'utf8')).version, '9.8.7');
+    assert.equal(JSON.parse(readFileSync(join(extractedRoot, 'sidecars', 'quota', 'sidecar.json'), 'utf8')).env.AGY_QUOTA_VERSION, '9.8.7');
     assert.equal(existsSync(join(extractedRoot, 'install.cmd')), true);
     assert.equal(existsSync(join(extractedRoot, 'uninstall.cmd')), true);
     assert.equal(existsSync(join(extractedRoot, 'README.md')), true);
     assert.equal(existsSync(join(extractedRoot, 'tests')), false);
     assert.equal(existsSync(join(extractedRoot, 'docs')), false);
+
+    // Local version-bump helpers still work when invoked explicitly
+    const bumped = bumpVersionFiles(repoCopy, 'v1.2.3');
+    assert.equal(bumped.version, '1.2.3');
+    assert.equal(checkVersionParity(repoCopy, 'v1.2.3').ok, true);
+    assert.equal(checkVersionParity(repoCopy, 'v1.9.9').ok, false);
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.0').updated, false);
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.3').updated, false);
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.4').updated, true);
+    assert.equal(checkVersionParity(repoCopy, 'v1.2.4').ok, true);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,8 @@ import { PLUGIN_ID } from '../lib/paths.mjs';
 import { COPY_ITEMS } from '../lib/plugin-lifecycle.mjs';
 import { buildReleaseNotes, collectCommitsSincePreviousTag } from '../lib/release-notes.mjs';
 import { createTarGzFromDir, createZipFromDir } from '../lib/tar-archive.mjs';
-import { checkVersionParity } from './version-bump.mjs';
+import { parseSemver } from '../lib/update-manager.mjs';
+import { bumpVersionFiles } from './version-bump.mjs';
 
 const RELEASE_EXTRA_ITEMS = ['README.md', 'README_ZH.md'];
 
@@ -24,13 +25,14 @@ export function buildReleaseArtifacts({
   publishedAt = new Date().toISOString()
 } = {}) {
   const absRoot = resolve(rootDir);
-  const parity = checkVersionParity(absRoot, tag);
-  if (!parity.ok) {
-    throw new Error(parity.errors.join('; '));
+  const pkg = JSON.parse(readFileSync(join(absRoot, 'package.json'), 'utf8'));
+  const targetSemver = parseSemver(tag || pkg?.version);
+  if (!targetSemver) {
+    throw new Error(`Invalid release version/tag: ${tag || pkg?.version}`);
   }
 
-  const version = parity.version;
-  const normalizedTag = tag ? (tag.startsWith('v') ? tag : `v${version}`) : `v${version}`;
+  const version = targetSemver.normalized;
+  const normalizedTag = `v${version}`;
   const absOut = resolve(outDir || join(absRoot, 'dist'));
   mkdirSync(absOut, { recursive: true });
 
@@ -42,6 +44,10 @@ export function buildReleaseArtifacts({
       if (!existsSync(from)) continue;
       cpSync(from, join(stageRoot, item), { recursive: true });
     }
+
+    // Stamp tag version ONLY inside the ephemeral release staging directory;
+    // source repository files remain completely untouched.
+    bumpVersionFiles(stageRoot, version);
 
     const prefix = `${PLUGIN_ID}-${normalizedTag}`;
     const tarballName = `${PLUGIN_ID}-${normalizedTag}.tar.gz`;

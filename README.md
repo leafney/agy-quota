@@ -249,9 +249,9 @@ If you no longer have the source directory locally:
 - **Adding new top-level files/directories**: Update `COPY_ITEMS` in `lib/plugin-lifecycle.mjs` if they must be bundled into `~/.gemini/config/plugins/agy-quota/` and Release archives.
 - **Publishing a Release (GitHub Actions)**:
   ```sh
-  git tag v1.2.0 && git push origin v1.2.0
+  git tag v1.2.1 && git push origin v1.2.1
   ```
-  Pushing a `v*.*.*` tag automatically updates `package.json`, `plugin.json`, and `sidecars/quota/sidecar.json` to match the tag, runs `npm test`, builds `agy-quota-vX.Y.Z.tar.gz`, `agy-quota-vX.Y.Z.zip`, `SHA256SUMS.txt`, `latest.json`, and categorized Release Notes (since the previous tag, without commit short IDs), publishes the GitHub Release, and syncs the updated version files back to the default branch. Local helpers (`npm run version:bump`, `npm run version:check`, `npm run release:build`) remain available for local testing.
+  Source manifests do **not** need manual editing and GitHub Actions never pushes commits back to your branch. Pushing a `v*.*.*` tag runs `npm test`, stamps the tag version only into the generated Release artifacts (`agy-quota-vX.Y.Z.tar.gz`, `agy-quota-vX.Y.Z.zip`, `SHA256SUMS.txt`, `latest.json`, and categorized Release Notes without commit short IDs), and publishes the GitHub Release. When installing from a local Git clone, `./install.sh` automatically aligns the installed copy's version to the latest reachable tag without modifying source files.
 
 ---
 
