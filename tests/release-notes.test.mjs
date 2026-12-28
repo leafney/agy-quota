@@ -8,7 +8,7 @@ import { buildReleaseNotes, findPreviousSemverTag, parseConventionalCommit } fro
 import { extractTarGz } from '../lib/tar-archive.mjs';
 import { parseUpdateManifest } from '../lib/update-manager.mjs';
 import { buildReleaseArtifacts } from '../scripts/build-release.mjs';
-import { bumpVersionFiles, checkVersionParity } from '../scripts/version-bump.mjs';
+import { bumpVersionFiles, bumpVersionIfNewer, checkVersionParity } from '../scripts/version-bump.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,6 +24,7 @@ test('parseConventionalCommit and buildReleaseNotes categorize commits without s
     'style(git): 优化输入框顶部目录分支栏',
     'docs(readme): 重构中英文说明文档',
     'chore(ci): 新增标签触发发布流水线',
+    'chore(release): 自动同步发布版本号',
     '普通提交说明'
   ]);
 
@@ -33,7 +34,8 @@ test('parseConventionalCommit and buildReleaseNotes categorize commits without s
   assert.match(notes, /### Documentation[\s\S]*- \*\*readme\*\*: 重构中英文说明文档/);
   assert.match(notes, /### Other Changes[\s\S]*- \*\*ci\*\*: 新增标签触发发布流水线/);
   assert.match(notes, /- 普通提交说明/);
-  // Must never contain short commit SHAs
+  // Automated release version-sync commits and short SHAs must be excluded
+  assert.doesNotMatch(notes, /自动同步发布版本号/);
   assert.doesNotMatch(notes, /e5769d5/);
   assert.doesNotMatch(notes, /82430e2/);
 
@@ -74,6 +76,14 @@ test('version-bump and build-release produce valid cross-platform release bundle
     assert.equal(bumped.version, '1.2.3');
     assert.equal(checkVersionParity(repoCopy, 'v1.2.3').ok, true);
     assert.equal(checkVersionParity(repoCopy, 'v1.9.9').ok, false);
+
+    // bumpVersionIfNewer never downgrades and skips when already at target version
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.0').updated, false);
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.3').updated, false);
+    assert.equal(bumpVersionIfNewer(repoCopy, 'v1.2.4').updated, true);
+    assert.equal(checkVersionParity(repoCopy, 'v1.2.4').ok, true);
+    // Reset back to v1.2.3 for artifact test below
+    bumpVersionFiles(repoCopy, 'v1.2.3');
 
     const outDir = join(work, 'dist');
     const rel = buildReleaseArtifacts({

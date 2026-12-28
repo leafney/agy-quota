@@ -43,8 +43,10 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Verify manifest version parity
-        run: node scripts/version-bump.mjs --check "${{ steps.meta.outputs.tag }}"
+      - name: Sync version manifests from tag
+        run: |
+          node scripts/version-bump.mjs "${{ steps.meta.outputs.tag }}"
+          node scripts/version-bump.mjs --check "${{ steps.meta.outputs.tag }}"
 
       - name: Run unit tests
         run: npm test
@@ -68,4 +70,25 @@ jobs:
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
             gh release create "$TAG" "${ASSETS[@]}" --title "Agy Quota ${TAG}" --notes-file dist/RELEASE_NOTES.md
+          fi
+
+      - name: Sync bumped version back to default branch
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git reset --hard
+          git fetch origin "${DEFAULT_BRANCH}"
+          git checkout -B "${DEFAULT_BRANCH}" "origin/${DEFAULT_BRANCH}"
+          node scripts/version-bump.mjs --if-newer "${TAG}"
+          if git diff --quiet -- package.json plugin.json sidecars/quota/sidecar.json; then
+            echo "Default branch ${DEFAULT_BRANCH} is already at or above ${TAG}; no commit needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json plugin.json sidecars/quota/sidecar.json
+          git commit -m "chore(release): 自动同步发布版本号"
+          if ! git push origin "HEAD:refs/heads/${DEFAULT_BRANCH}"; then
+            echo "::warning::Release ${TAG} succeeded, but syncing version files back to ${DEFAULT_BRANCH} was rejected (for example due to branch protection)."
           fi

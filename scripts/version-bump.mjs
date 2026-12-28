@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSemver } from '../lib/update-manager.mjs';
+import { compareSemver, parseSemver } from '../lib/update-manager.mjs';
 
 export function readVersionManifests(rootDir) {
   const root = resolve(rootDir);
@@ -79,6 +79,23 @@ export function bumpVersionFiles(rootDir, nextRawVersion) {
   return { version, updatedFiles: [pkgPath, pluginPath, sidecarPath] };
 }
 
+export function bumpVersionIfNewer(rootDir, nextRawVersion) {
+  const parsed = parseSemver(nextRawVersion);
+  if (!parsed) {
+    throw new Error(`Invalid semantic version: ${nextRawVersion} (expected format: X.Y.Z or vX.Y.Z)`);
+  }
+  const current = readVersionManifests(rootDir);
+  const cmp = compareSemver(parsed.normalized, current.pkgVersion);
+  const alreadySynced = cmp === 0
+    && current.pluginVersion === parsed.normalized
+    && current.sidecarVersion === parsed.normalized;
+  if (cmp < 0 || alreadySynced) {
+    return { updated: false, version: current.pkgVersion, targetVersion: parsed.normalized };
+  }
+  const res = bumpVersionFiles(rootDir, parsed.normalized);
+  return { updated: true, ...res };
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -91,10 +108,22 @@ if (isMain) {
       process.exit(1);
     }
     console.log(`Version parity OK: v${res.version}`);
+  } else if (args.includes('--if-newer')) {
+    const nextVersion = args.find(a => a !== '--if-newer') || '';
+    if (!nextVersion) {
+      console.error('Usage: node scripts/version-bump.mjs --if-newer <vX.Y.Z>');
+      process.exit(1);
+    }
+    const res = bumpVersionIfNewer(rootDir, nextVersion);
+    if (res.updated) {
+      console.log(`Synced version to ${res.version}`);
+    } else {
+      console.log(`Skipped sync: current v${res.version} is already >= v${res.targetVersion}`);
+    }
   } else {
     const nextVersion = args[0];
     if (!nextVersion) {
-      console.error('Usage: node scripts/version-bump.mjs <X.Y.Z> | --check [vX.Y.Z]');
+      console.error('Usage: node scripts/version-bump.mjs <X.Y.Z> | --if-newer <vX.Y.Z> | --check [vX.Y.Z]');
       process.exit(1);
     }
     const res = bumpVersionFiles(rootDir, nextVersion);

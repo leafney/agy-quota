@@ -235,13 +235,11 @@ If you no longer have the source directory locally:
 ### Notes for Customizing, Packaging & Releasing
 - **Adding new settings**: Define defaults and validation in `lib/settings-store.mjs`, add translations in `lib/i18n.mjs`, wire UI controls in `lib/sidecar-panel.mjs`, and consume the setting in `lib/renderer-ui.mjs` or `lib/cdp-injector.mjs`.
 - **Adding new top-level files/directories**: Update `COPY_ITEMS` in `lib/plugin-lifecycle.mjs` if they must be bundled into `~/.gemini/config/plugins/agy-quota/` and Release archives.
-- **Bumping & Publishing a Release (GitHub Actions)**:
+- **Publishing a Release (GitHub Actions)**:
   ```sh
-  npm run version:bump 1.2.0      # syncs package.json, plugin.json, and sidecar.json
-  npm run version:check           # verify version parity
   git tag v1.2.0 && git push origin v1.2.0
   ```
-  Pushing a `v*.*.*` tag automatically validates version parity, runs `npm test`, builds `agy-quota-vX.Y.Z.tar.gz`, `agy-quota-vX.Y.Z.zip`, `SHA256SUMS.txt`, `latest.json`, and categorized Release Notes (since the previous tag, without commit short IDs), and publishes a GitHub Release. You can also test packaging locally via `npm run release:build`.
+  Pushing a `v*.*.*` tag automatically updates `package.json`, `plugin.json`, and `sidecars/quota/sidecar.json` to match the tag, runs `npm test`, builds `agy-quota-vX.Y.Z.tar.gz`, `agy-quota-vX.Y.Z.zip`, `SHA256SUMS.txt`, `latest.json`, and categorized Release Notes (since the previous tag, without commit short IDs), publishes the GitHub Release, and syncs the updated version files back to the default branch. Local helpers (`npm run version:bump`, `npm run version:check`, `npm run release:build`) remain available for local testing.
 
 ---
 

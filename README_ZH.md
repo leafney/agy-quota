@@ -235,11 +235,9 @@ uninstall.cmd --remove-data
 - **新增顶层文件/目录**：若需随插件一并安装到 `~/.gemini/config/plugins/agy-quota/` 并打入发布包，请记得在 `lib/plugin-lifecycle.mjs` 的 `COPY_ITEMS` 数组中登记。
 - **基于 Tag 自动打包发布（GitHub Actions）**：
   ```sh
-  npm run version:bump 1.2.0      # 一键同步 package.json、plugin.json 与 sidecar.json
-  npm run version:check           # 校验三处版本号一致
   git tag v1.2.0 && git push origin v1.2.0
   ```
-  推送 `v*.*.*` 标签后，工作流会自动校验版本号一致、运行 `npm test`、打包跨平台 `agy-quota-vX.Y.Z.tar.gz`、`agy-quota-vX.Y.Z.zip`、`SHA256SUMS.txt`、`latest.json` 及按类型分类（不含 commit short ID）的 Release Notes 并发布 GitHub Release；也可在本地运行 `npm run release:build` 预览产物。
+  只需推送 `v*.*.*` 标签，工作流即会自动根据标签同步修改 `package.json`、`plugin.json` 与 `sidecars/quota/sidecar.json` 中的版本号、运行 `npm test`、打包跨平台 `agy-quota-vX.Y.Z.tar.gz`、`agy-quota-vX.Y.Z.zip`、`SHA256SUMS.txt`、`latest.json` 及按类型分类（不含 commit short ID）的 Release Notes、发布 GitHub Release，并在版本更新时自动将三处版本号同步回默认分支。本地也可按需使用 `npm run version:bump`、`npm run version:check` 与 `npm run release:build` 预览验证。
 
 ---
 
