@@ -139,8 +139,10 @@ Restart Antigravity once after installation for the plugin to load. If you are u
 - **Do NOT look for settings in the left sidebar's `Plugins` menu** — the left sidebar only opens the Plugins Manager (enable/disable/uninstall), not the `Agy Quota` settings UI.
 
 #### Recommended First-Time Configuration
-1. **Enable the local debug port**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** right in the `Quota` panel.
-2. **Enable auto-relaunch on cold start (Recommended for beginners)**: Turn on **Startup & Launch → Auto-relaunch when debug port is missing** located directly below the top status card so future cold starts connect automatically (circuit-breaker protected).
+1. **Enable the local debug port**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** right in the `Quota` panel (supported on both macOS and Windows).
+2. **Enable auto-relaunch or Desktop Launch Shortcut**:
+   - Turn on **Startup & Launch → Auto-relaunch when debug port is missing** right below the status card so future cold starts connect automatically (circuit-breaker protected).
+   - **Windows**: You can also turn on **Startup & Launch → Desktop Launch Shortcut (Windows)** (off by default) to automatically create an **`Antigravity (Quota)`** shortcut on your Desktop that launches with `--remote-debugging-port=0` (supports pinning to Taskbar; turning the switch off removes the shortcut automatically).
 3. **Customize appearance & preferences**: Switch UI language (`English` / `简体中文`) and toggle context ring, quota indicator palettes, quota halo, workspace/branch bar, or update notifications to match your workflow.
 
 ### Zero-Relaunch Startup (macOS, Optional)
