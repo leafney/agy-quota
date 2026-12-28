@@ -13,16 +13,20 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().autoRelaunchOnMissingCdp, false);
+    assert.equal(store.get().autoUpdateCheckEnabled, true);
+    assert.equal(store.get().composerUpdateBadgeEnabled, false);
 
     let notified = null;
     store.subscribe(next => { notified = next; });
-    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', unknownField: 'ignored' });
+    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, unknownField: 'ignored' });
 
     assert.equal(notified.enabled, false);
     assert.equal(notified.language, 'zh-CN');
     assert.equal(notified.decimalPlaces, 2);
     assert.equal(notified.contextRingEnabled, false);
     assert.equal(notified.haloTone, 'monochrome');
+    assert.equal(notified.autoUpdateCheckEnabled, false);
+    assert.equal(notified.composerUpdateBadgeEnabled, true);
     assert.equal('unknownField' in notified, false);
 
     const reloaded = createSettingsStore(file);
@@ -31,6 +35,8 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(reloaded.get().decimalPlaces, 2);
     assert.equal(reloaded.get().contextRingEnabled, false);
     assert.equal(reloaded.get().haloTone, 'monochrome');
+    assert.equal(reloaded.get().autoUpdateCheckEnabled, false);
+    assert.equal(reloaded.get().composerUpdateBadgeEnabled, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -44,7 +50,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', haloEnabled: 'yes', sidebarRunningTone: 'neon' });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', haloEnabled: 'yes', sidebarRunningTone: 'neon', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
     assert.equal(store.get().indicatorPalette, 'semantic');
@@ -54,6 +60,8 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     assert.equal(store.get().sidebarRunningEnabled, true);
     assert.equal(store.get().sidebarRunningTone, 'teal');
     assert.equal(store.get().composerGitBarEnabled, true);
+    assert.equal(store.get().autoUpdateCheckEnabled, true);
+    assert.equal(store.get().composerUpdateBadgeEnabled, false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

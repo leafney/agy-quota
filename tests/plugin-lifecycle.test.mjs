@@ -25,6 +25,22 @@ test('installPlugin and uninstallPlugin preserve other plugins in config.json', 
     assert.equal(installed.id, 'agy-quota');
     assert.equal(existsSync(join(installed.installedDir, 'plugin.json')), true);
     assert.equal(existsSync(join(installed.installedDir, '.agy-install.json')), true);
+    assert.equal(existsSync(join(installed.installedDir, 'install.cmd')), true);
+    assert.equal(existsSync(join(installed.installedDir, 'uninstall.cmd')), true);
+
+    // Corrupt config.json triggers rollback and preserves existing installed files
+    writeFileSync(configPath, '{ broken json', 'utf8');
+    assert.throws(() => installPlugin({ source: REPO_ROOT, home: fakeHome }));
+    assert.equal(existsSync(join(installed.installedDir, 'plugin.json')), true);
+
+    // Restore valid config.json before checking normal state & uninstall
+    writeFileSync(configPath, JSON.stringify({
+      plugins: {
+        'other-plugin': { enabled: true },
+        'agy-quota': { enabled: true }
+      },
+      userPreference: 'keep-me'
+    }, null, 2));
 
     const afterInstall = JSON.parse(readFileSync(configPath, 'utf8'));
     assert.equal(afterInstall.userPreference, 'keep-me');
