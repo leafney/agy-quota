@@ -15,8 +15,10 @@ import {
   detectAntigravityVersion,
   detectWindowsAntigravityPath,
   encodePowerShellCommand,
+  supportsOneClickRelaunch,
   syncWindowsDesktopShortcut
 } from '../lib/launcher-control.mjs';
+import { devToolsPortFileCandidates } from '../lib/paths.mjs';
 
 test('buildManualLaunchCommand formats macOS, Windows, and Linux launch commands', () => {
   assert.equal(DEFAULT_DEBUG_PORT, 0);
@@ -63,17 +65,23 @@ test('buildMacRelaunchScript double-forks with signal traps, drains bundle tree,
   assert.match(script, /\/usr\/bin\/open -a "\$target" --args --remote-debugging-port=0/);
 });
 
-test('relaunch controller enforces circuit breaker and blocks relaunch on incompatibility', () => {
+test('relaunch controller enforces circuit breaker on macOS and disables auto-relaunch on Windows', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-quota-relaunch-'));
   try {
     let clock = 1_000_000;
     let spawnCount = 0;
+    const stateFile = join(dir, 'relaunch-state.json');
     const ctrl = createRelaunchController({
-      stateFile: join(dir, 'relaunch-state.json'),
+      stateFile,
+      platform: 'darwin',
       cooldownMs: 60_000,
       now: () => clock,
       spawnRelaunch: () => { spawnCount += 1; }
     });
+
+    assert.equal(supportsOneClickRelaunch('darwin'), true);
+    assert.equal(supportsOneClickRelaunch('win32'), false);
+    assert.equal(supportsOneClickRelaunch('linux'), false);
 
     const badCompat = ctrl.triggerAutoRelaunch({ healthState: 'incompatible_dom', appVersion: '2.5.0', autoEnabled: true });
     assert.equal(badCompat.triggered, false);
@@ -90,6 +98,21 @@ test('relaunch controller enforces circuit breaker and blocks relaunch on incomp
     assert.equal(second.reason, 'circuit-breaker');
     assert.equal(spawnCount, 1);
 
+    // Windows ignores auto-relaunch and never shows a stale circuit-breaker warning
+    let winSpawns = 0;
+    const winCtrl = createRelaunchController({
+      stateFile,
+      platform: 'win32',
+      cooldownMs: 60_000,
+      now: () => clock,
+      spawnRelaunch: () => { winSpawns += 1; }
+    });
+    const winAuto = winCtrl.triggerAutoRelaunch({ healthState: 'cdp_missing', appVersion: '2.5.0', autoEnabled: true });
+    assert.equal(winAuto.triggered, false);
+    assert.equal(winAuto.reason, 'unsupported');
+    assert.equal(winSpawns, 0);
+    assert.equal(winCtrl.isCircuitBroken({ appVersion: '2.5.0' }), false);
+
     const newVersion = ctrl.triggerAutoRelaunch({ healthState: 'cdp_missing', appVersion: '2.6.0', autoEnabled: true });
     assert.equal(newVersion.triggered, true);
     assert.equal(spawnCount, 2);
@@ -100,6 +123,7 @@ test('relaunch controller enforces circuit breaker and blocks relaunch on incomp
     // Failed spawn must NOT trip the circuit breaker
     const failingCtrl = createRelaunchController({
       stateFile: join(dir, 'relaunch-fail.json'),
+      platform: 'darwin',
       cooldownMs: 60_000,
       now: () => clock,
       spawnRelaunch: () => { throw new Error('spawn error'); }
@@ -118,13 +142,46 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   assert.equal(Buffer.from(b64, 'base64').toString('utf16le'), 'Write-Output "测试桌面"');
 
   const winExe = 'C:\\Users\\Jason\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe';
+  const winLowerExe = 'C:\\Users\\Jason\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe';
+  let psCalls = 0;
+  const foundFromExecPath = detectWindowsAntigravityPath({
+    platform: 'win32',
+    execPath: winLowerExe,
+    exists: p => p === winLowerExe,
+    runPs: () => { psCalls += 1; return ''; }
+  });
+  assert.equal(foundFromExecPath, winLowerExe);
+  assert.equal(psCalls, 0);
+
   const foundFallback = detectWindowsAntigravityPath({
     platform: 'win32',
+    execPath: 'C:\\Program Files\\nodejs\\node.exe',
     env: { LOCALAPPDATA: 'C:\\Users\\Jason\\AppData\\Local' },
     exists: p => p === winExe,
     runPs: () => ''
   });
   assert.equal(foundFallback, winExe);
+
+  const winPortCandidates = devToolsPortFileCandidates({
+    platform: 'win32',
+    home: 'C:\\Users\\Jason',
+    env: {
+      APPDATA: 'C:\\Users\\Jason\\AppData\\Roaming',
+      LOCALAPPDATA: 'C:\\Users\\Jason\\AppData\\Local'
+    }
+  });
+  assert.deepEqual(winPortCandidates, [
+    'C:\\Users\\Jason\\AppData\\Roaming\\Antigravity\\DevToolsActivePort',
+    'C:\\Users\\Jason\\AppData\\Local\\Antigravity\\DevToolsActivePort',
+    'C:\\Users\\Jason\\.gemini\\antigravity\\DevToolsActivePort'
+  ]);
+  assert.deepEqual(
+    devToolsPortFileCandidates({
+      platform: 'win32',
+      env: { ANTIGRAVITY_CDP_PORT_FILE: 'D:\\custom\\DevToolsActivePort' }
+    }),
+    ['D:\\custom\\DevToolsActivePort']
+  );
 
   const winVer = detectAntigravityVersion({
     platform: 'win32',

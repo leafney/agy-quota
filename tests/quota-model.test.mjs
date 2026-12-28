@@ -180,6 +180,10 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(html, /composerUpdateBadgeEnabled/);
   assert.match(html, /windowsDesktopShortcutEnabled/);
   assert.match(html, /shortcutFeedback/);
+  assert.match(html, /startupSection/);
+  assert.match(html, /autoRelaunchRow/);
+  assert.match(html, /createDesktopShortcutButton/);
+  assert.match(html, /statusCdpMissingDescWin/);
   assert.ok(html.indexOf('id="secStartup"') > 0 && html.indexOf('id="secStartup"') < html.indexOf('id="secGeneral"'));
   assert.match(html, /\/api\/update\/check/);
   assert.match(html, /\/api\/update\/apply/);

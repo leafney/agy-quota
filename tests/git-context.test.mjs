@@ -16,6 +16,7 @@ import {
 test('fileUriToLocalPath and isValidBranchName validate inputs safely', () => {
   assert.equal(fileUriToLocalPath('file:///Users/test/my%20repo'), '/Users/test/my repo');
   assert.equal(fileUriToLocalPath('/tmp/project'), '/tmp/project');
+  assert.equal(fileUriToLocalPath('C:\\Users\\demo\\project'), 'C:\\Users\\demo\\project');
   assert.equal(fileUriToLocalPath('https://example.com'), '');
 
   assert.equal(isValidBranchName('main'), true);
