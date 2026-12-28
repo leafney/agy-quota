@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { installationPaths } from '../../lib/paths.mjs';
 import { createSettingsStore } from '../../lib/settings-store.mjs';
-import { createRelaunchController, detectAntigravityVersion } from '../../lib/launcher-control.mjs';
+import {
+  buildManualLaunchCommand,
+  createRelaunchController,
+  detectAntigravityAppPath,
+  detectAntigravityVersion,
+  syncWindowsDesktopShortcut
+} from '../../lib/launcher-control.mjs';
 import { createCdpInjector } from '../../lib/cdp-injector.mjs';
 import { startSidecarPanel } from '../../lib/sidecar-panel.mjs';
 import { createUpdateManager } from '../../lib/update-manager.mjs';
@@ -10,9 +16,14 @@ const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../../package.json', imp
 
 async function main() {
   const paths = installationPaths();
-  const appVersion = detectAntigravityVersion();
+  const appPath = detectAntigravityAppPath();
+  const appVersion = detectAntigravityVersion({ appPath });
+  const launchCommand = buildManualLaunchCommand({ appPath });
   const settingsStore = createSettingsStore(paths.settingsFile);
-  const relaunchController = createRelaunchController({ stateFile: paths.relaunchStateFile });
+  const relaunchController = createRelaunchController({
+    stateFile: paths.relaunchStateFile,
+    appPath
+  });
   const updateManager = createUpdateManager({
     currentVersion: PLUGIN_VERSION,
     stateFile: paths.updateStateFile,
@@ -35,8 +46,22 @@ async function main() {
 
   const panel = await startSidecarPanel({
     version: PLUGIN_VERSION,
+    platform: process.platform,
+    launchCommand,
     getStatus,
     onUpdateSettings: patch => {
+      if (patch && typeof patch.windowsDesktopShortcutEnabled === 'boolean') {
+        const shortcutResult = syncWindowsDesktopShortcut({
+          enabled: patch.windowsDesktopShortcutEnabled,
+          appPath
+        });
+        if (!shortcutResult.ok && patch.windowsDesktopShortcutEnabled) {
+          settingsStore.update({ ...patch, windowsDesktopShortcutEnabled: false });
+          return { ...getStatus(), shortcutResult };
+        }
+        settingsStore.update(patch);
+        return { ...getStatus(), shortcutResult };
+      }
       settingsStore.update(patch);
       return getStatus();
     },

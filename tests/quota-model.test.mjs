@@ -175,9 +175,11 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /__agyQuotaUpdateAction/);
   assert.match(script, /applyUpdateState/);
 
-  const html = renderPanelHtml({ version: '1.1.0' });
+  const html = renderPanelHtml({ version: '1.1.0', platform: 'win32' });
   assert.match(html, /autoUpdateCheckEnabled/);
   assert.match(html, /composerUpdateBadgeEnabled/);
+  assert.match(html, /windowsDesktopShortcutEnabled/);
+  assert.match(html, /shortcutFeedback/);
   assert.ok(html.indexOf('id="secStartup"') > 0 && html.indexOf('id="secStartup"') < html.indexOf('id="secGeneral"'));
   assert.match(html, /\/api\/update\/check/);
   assert.match(html, /\/api\/update\/apply/);

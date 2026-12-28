@@ -13,6 +13,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().autoRelaunchOnMissingCdp, false);
+    assert.equal(store.get().windowsDesktopShortcutEnabled, false);
     assert.equal(store.get().autoUpdateCheckEnabled, true);
     assert.equal(store.get().composerUpdateBadgeEnabled, false);
 
@@ -50,7 +51,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', haloEnabled: 'yes', sidebarRunningTone: 'neon', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', haloEnabled: 'yes', sidebarRunningTone: 'neon', windowsDesktopShortcutEnabled: 'yes', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
     assert.equal(store.get().indicatorPalette, 'semantic');
@@ -60,6 +61,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     assert.equal(store.get().sidebarRunningEnabled, true);
     assert.equal(store.get().sidebarRunningTone, 'teal');
     assert.equal(store.get().composerGitBarEnabled, true);
+    assert.equal(store.get().windowsDesktopShortcutEnabled, false);
     assert.equal(store.get().autoUpdateCheckEnabled, true);
     assert.equal(store.get().composerUpdateBadgeEnabled, false);
   } finally {
