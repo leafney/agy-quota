@@ -39,9 +39,10 @@
 - 在输入框上方展示本机标识、当前会话关联的工作区目录与 Git 分支状态。
 - 支持未提交改动提示，点击分支即可搜索并快速切换本地 Git 分支。
 
-### 6. 侧栏控制面板与兼容保护
+### 6. 侧栏控制面板、自动更新与兼容保护
 - 原生 Antigravity Aux Pane（`Quota`）提供总开关、`English` / `简体中文` 语言切换与各模块精细配置。
 - 内置 CDP 调试端口检测、**一键带调试端口重启**、可选防循环熔断自动重启，以及客户端不兼容变更时的安全降级保护。
+- **跨平台自动更新（macOS / Linux / Windows）**：基于 GitHub Release 静态清单 `latest.json` 每 24 小时后台静默检测更新（不触发 REST API 限流，支持开关关闭），支持带 SHA256 校验与失败自动回滚的面板一键更新；同时提供默认关闭的 **输入框更新提醒** 开关，开启后可在额度圆环中心显示红点，并在账号额度弹窗顶部一键更新。
 
 ---
 
@@ -109,10 +110,14 @@ cd agy-quota
 在项目根目录运行：
 
 ```sh
+# macOS / Linux
 ./install.sh
+
+# Windows（CMD / PowerShell）
+install.cmd
 ```
 
-或使用 npm 脚本执行：
+或使用跨平台 npm 脚本执行：
 
 ```sh
 npm run install-plugin
@@ -161,11 +166,15 @@ open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0
 如果本地保留了源码目录，在项目根目录执行：
 
 ```sh
-# 仅卸载插件（保留个人设置）
+# macOS / Linux：仅卸载插件（保留个人设置）
 ./uninstall.sh
 
-# 卸载插件并一并清除个人设置（~/.gemini/antigravity/plugin_data/agy-quota/）
+# macOS / Linux：卸载插件并一并清除个人设置
 ./uninstall.sh --remove-data
+
+# Windows：仅卸载 / 彻底清除个人设置
+uninstall.cmd
+uninstall.cmd --remove-data
 ```
 
 如果本地已删除源码目录，也可以手动清理：
@@ -196,7 +205,10 @@ open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0
 | `lib/settings-store.mjs` | 默认配置定义、字段校验与原子化 JSON 持久化（`settings.json`）。 |
 | `lib/i18n.mjs` | 控制面板与前端覆盖层的多语言文案（`en` / `zh-CN`）。 |
 | `lib/launcher-control.mjs` | Antigravity 客户端版本探测及带熔断保护的调试端口重启控制。 |
-| `lib/plugin-lifecycle.mjs` | 安装/卸载复制白名单（`COPY_ITEMS`）与 `config.json` 读写逻辑。 |
+| `lib/plugin-lifecycle.mjs` | 安装/卸载复制白名单（`COPY_ITEMS`）、原子备份回滚安装与 `config.json` 读写逻辑。 |
+| `lib/update-manager.mjs` | 跨平台 24 小时 `latest.json` 静默更新检测、代理感知下载、SHA256 校验与一键更新控制。 |
+| `lib/tar-archive.mjs` | 纯 Node.js 零依赖 `.tar.gz` / `.zip` 打包与安全防穿越 `.tar.gz` 解包引擎。 |
+| `lib/release-notes.mjs` | 基于 Conventional Commits 自动分类生成不含 commit short ID 的发布日志。 |
 | `lib/paths.mjs` | 跨平台 Antigravity 数据目录、`DevToolsActivePort` 与插件安装路径解析。 |
 | `tests/*.test.mjs` | 基于 Node.js 原生 `node:test` 编写的单元测试。 |
 
@@ -218,10 +230,16 @@ open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0
    ```
    然后在 Antigravity 的 **插件管理器** 中关闭再重新开启 `agy-quota`（或重启客户端）即可加载最新改动。
 
-### 扩展与发版注意事项
+### 扩展与自动发版说明
 - **新增设置项**：依次在 `lib/settings-store.mjs` 添加默认值与校验规则 → 在 `lib/i18n.mjs` 补充中英文文案 → 在 `lib/sidecar-panel.mjs` 接入设置控件 → 在 `lib/renderer-ui.mjs` 或 `lib/cdp-injector.mjs` 消费该配置。
-- **新增顶层文件/目录**：若需随插件一并安装到 `~/.gemini/config/plugins/agy-quota/`，请记得在 `lib/plugin-lifecycle.mjs` 的 `COPY_ITEMS` 数组中登记。
-- **更新版本号**：发版时需保持 `package.json`、`plugin.json` 与 `sidecars/quota/sidecar.json`（`AGY_QUOTA_VERSION`）三处版本号一致。
+- **新增顶层文件/目录**：若需随插件一并安装到 `~/.gemini/config/plugins/agy-quota/` 并打入发布包，请记得在 `lib/plugin-lifecycle.mjs` 的 `COPY_ITEMS` 数组中登记。
+- **基于 Tag 自动打包发布（GitHub Actions）**：
+  ```sh
+  npm run version:bump 1.2.0      # 一键同步 package.json、plugin.json 与 sidecar.json
+  npm run version:check           # 校验三处版本号一致
+  git tag v1.2.0 && git push origin v1.2.0
+  ```
+  推送 `v*.*.*` 标签后，工作流会自动校验版本号一致、运行 `npm test`、打包跨平台 `agy-quota-vX.Y.Z.tar.gz`、`agy-quota-vX.Y.Z.zip`、`SHA256SUMS.txt`、`latest.json` 及按类型分类（不含 commit short ID）的 Release Notes 并发布 GitHub Release；也可在本地运行 `npm run release:build` 预览产物。
 
 ---
 

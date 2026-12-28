@@ -39,9 +39,10 @@
 - Displays the current host (`This Computer`), active workspace folder, and Git branch directly above the composer.
 - Indicates uncommitted changes and lets you click the branch to search and switch local branches quickly.
 
-### 6. Side Panel Controls & Compatibility Guard
+### 6. Side Panel Controls, Auto-Update & Compatibility Guard
 - Native Antigravity Aux Pane (`Quota`) with real-time `English` (default) / `简体中文` switching and a master enable toggle.
 - Built-in CDP connection diagnostics, one-click **Relaunch with Debug Port**, optional circuit-breaker-protected auto-relaunch on cold start, and compatibility guards for Antigravity updates.
+- **Cross-Platform Auto-Update (macOS / Linux / Windows)**: Silently checks GitHub Releases' static `latest.json` once every 24 hours (no REST API rate limits; toggleable via Switch). Supports one-click in-app update with SHA256 verification and automatic rollback, plus an optional **Composer Update Indicator** toggle (off by default) that adds a red dot at the center of the quota rings and a clickable update bar at the top of the quota popover.
 
 ---
 
@@ -111,10 +112,14 @@ cd agy-quota
 Run the install script from the project root:
 
 ```sh
+# macOS / Linux
 ./install.sh
+
+# Windows (Command Prompt / PowerShell)
+install.cmd
 ```
 
-Or via npm scripts:
+Or via npm scripts (cross-platform):
 
 ```sh
 npm run install-plugin
@@ -163,11 +168,15 @@ Please uninstall the Agy Quota plugin from my machine:
 From the source directory:
 
 ```sh
-# Uninstall plugin only (keep saved settings)
+# macOS / Linux: uninstall plugin only (keep saved settings)
 ./uninstall.sh
 
-# Uninstall plugin and remove saved settings (~/.gemini/antigravity/plugin_data/agy-quota/)
+# macOS / Linux: uninstall plugin and remove saved settings
 ./uninstall.sh --remove-data
+
+# Windows: uninstall plugin only / remove saved settings
+uninstall.cmd
+uninstall.cmd --remove-data
 ```
 
 If you no longer have the source directory locally:
@@ -198,7 +207,10 @@ If you no longer have the source directory locally:
 | `lib/settings-store.mjs` | Default settings schema, sanitization, and atomic JSON persistence (`settings.json`). |
 | `lib/i18n.mjs` | Localization catalog (`en` and `zh-CN`) for both side panel and injected UI. |
 | `lib/launcher-control.mjs` | Antigravity version detection and circuit-breaker-protected debug-port relaunch logic. |
-| `lib/plugin-lifecycle.mjs` | Installer/uninstaller copy whitelist (`COPY_ITEMS`) and `config.json` management. |
+| `lib/plugin-lifecycle.mjs` | Installer/uninstaller copy whitelist (`COPY_ITEMS`), atomic rollback install, and `config.json` management. |
+| `lib/update-manager.mjs` | Cross-platform 24h static `latest.json` update checker, proxy-aware downloader, SHA256 verifier, and one-click updater. |
+| `lib/tar-archive.mjs` | Zero-dependency pure Node.js `.tar.gz` / `.zip` builder and hardened `.tar.gz` extractor. |
+| `lib/release-notes.mjs` | Conventional Commit categorizer for tag-based GitHub Release Notes (without commit short SHAs). |
 | `lib/paths.mjs` | Cross-platform Antigravity data directory, `DevToolsActivePort`, and plugin installation paths. |
 | `tests/*.test.mjs` | Unit tests built with Node's native `node:test` runner. |
 
@@ -220,10 +232,16 @@ If you no longer have the source directory locally:
    ```
    Then toggle `agy-quota` off and on in Antigravity's **Plugins Manager** (or restart Antigravity) to reload the updated sidecar and overlays.
 
-### Notes for Customizing & Packaging
+### Notes for Customizing, Packaging & Releasing
 - **Adding new settings**: Define defaults and validation in `lib/settings-store.mjs`, add translations in `lib/i18n.mjs`, wire UI controls in `lib/sidecar-panel.mjs`, and consume the setting in `lib/renderer-ui.mjs` or `lib/cdp-injector.mjs`.
-- **Adding new top-level files/directories**: Update `COPY_ITEMS` in `lib/plugin-lifecycle.mjs` if they must be bundled into `~/.gemini/config/plugins/agy-quota/`.
-- **Bumping the version**: Keep the version string in sync across `package.json`, `plugin.json`, and `sidecars/quota/sidecar.json` (`AGY_QUOTA_VERSION`).
+- **Adding new top-level files/directories**: Update `COPY_ITEMS` in `lib/plugin-lifecycle.mjs` if they must be bundled into `~/.gemini/config/plugins/agy-quota/` and Release archives.
+- **Bumping & Publishing a Release (GitHub Actions)**:
+  ```sh
+  npm run version:bump 1.2.0      # syncs package.json, plugin.json, and sidecar.json
+  npm run version:check           # verify version parity
+  git tag v1.2.0 && git push origin v1.2.0
+  ```
+  Pushing a `v*.*.*` tag automatically validates version parity, runs `npm test`, builds `agy-quota-vX.Y.Z.tar.gz`, `agy-quota-vX.Y.Z.zip`, `SHA256SUMS.txt`, `latest.json`, and categorized Release Notes (since the previous tag, without commit short IDs), and publishes a GitHub Release. You can also test packaging locally via `npm run release:build`.
 
 ---
 
