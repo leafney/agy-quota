@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -12,6 +12,7 @@ import {
   cleanGuiEnv,
   createRelaunchController,
   DEFAULT_DEBUG_PORT,
+  DEFAULT_WINDOWS_SHORTCUT_ICON,
   detectAntigravityVersion,
   detectWindowsAntigravityPath,
   encodePowerShellCommand,
@@ -195,8 +196,32 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   assert.match(winRelaunch, /Stop-Process -Force/);
   assert.match(winRelaunch, /--remote-debugging-port=0/);
 
-  assert.match(buildCreateWindowsShortcutScript(), /WScript\.Shell/);
+  const createScript = buildCreateWindowsShortcutScript();
+  assert.match(createScript, /WScript\.Shell/);
+  assert.match(createScript, /AGY_WIN_ICON_PATH/);
+  assert.match(createScript, /\$sc\.IconLocation = "\$icon,0"/);
+  assert.match(createScript, /\$sc\.IconLocation = "\$exe,0"/);
   assert.match(buildRemoveWindowsShortcutScript(), /Remove-Item/);
+
+  // Bundled Windows shortcut icon exists and is a valid 6-size PNG-in-ICO file
+  assert.equal(existsSync(DEFAULT_WINDOWS_SHORTCUT_ICON), true);
+  const icoBuf = readFileSync(DEFAULT_WINDOWS_SHORTCUT_ICON);
+  assert.equal(icoBuf.readUInt16LE(0), 0);
+  assert.equal(icoBuf.readUInt16LE(2), 1);
+  assert.equal(icoBuf.readUInt16LE(4), 6);
+  const icoSizes = [];
+  for (let i = 0; i < 6; i++) {
+    const base = 6 + i * 16;
+    const width = icoBuf.readUInt8(base) || 256;
+    const height = icoBuf.readUInt8(base + 1) || 256;
+    const sizeBytes = icoBuf.readUInt32LE(base + 8);
+    const offset = icoBuf.readUInt32LE(base + 12);
+    assert.equal(width, height);
+    assert.ok(sizeBytes > 0);
+    assert.equal(icoBuf.subarray(offset, offset + 8).toString('hex'), '89504e470d0a1a0a');
+    icoSizes.push(width);
+  }
+  assert.deepEqual(icoSizes, [16, 32, 48, 64, 128, 256]);
 
   // Non-Windows rejects cleanly
   assert.equal(syncWindowsDesktopShortcut({ enabled: true, platform: 'darwin' }).reason, 'unsupported');
@@ -212,7 +237,7 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   assert.equal(missingRes.ok, false);
   assert.equal(missingRes.reason, 'exe-not-found');
 
-  // Create and remove pass expected env variables
+  // Create and remove pass expected env variables including custom icon path
   let capturedCreateEnv = null;
   const created = syncWindowsDesktopShortcut({
     enabled: true,
@@ -225,9 +250,28 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   });
   assert.equal(created.ok, true);
   assert.equal(created.action, 'created');
+  assert.equal(created.iconPath, DEFAULT_WINDOWS_SHORTCUT_ICON);
   assert.equal(capturedCreateEnv.AGY_WIN_EXE_PATH, winExe);
   assert.equal(capturedCreateEnv.AGY_WIN_SHORTCUT_NAME, 'Antigravity (Quota)');
   assert.equal(capturedCreateEnv.AGY_WIN_DEBUG_PORT, '0');
+  assert.equal(capturedCreateEnv.AGY_WIN_ICON_PATH, DEFAULT_WINDOWS_SHORTCUT_ICON);
+
+  // Missing custom icon gracefully falls back to empty (script uses $exe,0)
+  let capturedFallbackIconEnv = null;
+  const createdFallback = syncWindowsDesktopShortcut({
+    enabled: true,
+    platform: 'win32',
+    appPath: winExe,
+    iconPath: 'C:\\nonexistent\\missing.ico',
+    exists: () => false,
+    runPs: (_script, opts) => {
+      capturedFallbackIconEnv = opts.env;
+      return 'C:\\Users\\Jason\\Desktop\\Antigravity (Quota).lnk';
+    }
+  });
+  assert.equal(createdFallback.ok, true);
+  assert.equal(createdFallback.iconPath, '');
+  assert.equal(capturedFallbackIconEnv.AGY_WIN_ICON_PATH, '');
 
   let capturedRemoveEnv = null;
   const removed = syncWindowsDesktopShortcut({
