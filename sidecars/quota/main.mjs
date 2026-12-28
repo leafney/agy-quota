@@ -4,6 +4,7 @@ import { createSettingsStore } from '../../lib/settings-store.mjs';
 import { createRelaunchController, detectAntigravityVersion } from '../../lib/launcher-control.mjs';
 import { createCdpInjector } from '../../lib/cdp-injector.mjs';
 import { startSidecarPanel } from '../../lib/sidecar-panel.mjs';
+import { createUpdateManager } from '../../lib/update-manager.mjs';
 
 const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
@@ -12,17 +13,24 @@ async function main() {
   const appVersion = detectAntigravityVersion();
   const settingsStore = createSettingsStore(paths.settingsFile);
   const relaunchController = createRelaunchController({ stateFile: paths.relaunchStateFile });
+  const updateManager = createUpdateManager({
+    currentVersion: PLUGIN_VERSION,
+    stateFile: paths.updateStateFile,
+    settingsStore
+  });
   const injector = createCdpInjector({
     version: PLUGIN_VERSION,
     settingsStore,
     relaunchController,
+    updateManager,
     appVersion
   });
 
   const getStatus = () => ({
     version: PLUGIN_VERSION,
     settings: settingsStore.get(),
-    health: injector.getHealth()
+    health: injector.getHealth(),
+    update: updateManager.getState()
   });
 
   const panel = await startSidecarPanel({
@@ -36,12 +44,26 @@ async function main() {
     onRecheck: async () => {
       await injector.recheck();
       return getStatus();
+    },
+    onCheckUpdate: async () => {
+      await updateManager.checkForUpdates({ manual: true });
+      return getStatus();
+    },
+    onApplyUpdate: async () => {
+      await updateManager.applyUpdate();
+      return getStatus();
+    },
+    onDismissUpdate: () => {
+      updateManager.dismissUpdate();
+      return getStatus();
     }
   });
 
   injector.start();
+  updateManager.start();
 
   const shutdown = async () => {
+    updateManager.stop();
     await injector.stop();
     await panel.close();
     process.exit(0);

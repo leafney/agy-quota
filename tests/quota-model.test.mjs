@@ -17,6 +17,7 @@ import {
   weeklyPaceSummary
 } from '../lib/quota-model.mjs';
 import { buildRendererInjectionScript } from '../lib/renderer-ui.mjs';
+import { renderPanelHtml } from '../lib/sidecar-panel.mjs';
 
 test('formatPercent supports 0, 1, and 2 decimal places', () => {
   assert.equal(formatPercent(0.8326, 0), '83%');
@@ -158,11 +159,30 @@ test('hasExpiredQuotaWindow detects crossed reset boundary for non-full buckets'
   ], now), false);
 });
 
-test('buildRendererInjectionScript compiles cleanly and preserves refresh feedback hooks', () => {
-  const script = buildRendererInjectionScript({ version: '1.1.0' });
+test('buildRendererInjectionScript compiles cleanly and preserves refresh feedback and update badge hooks', () => {
+  const script = buildRendererInjectionScript({
+    version: '1.1.0',
+    initialSettings: { composerUpdateBadgeEnabled: true },
+    initialUpdate: { phase: 'available', latestVersion: '1.2.0', hasUndismissedBanner: true }
+  });
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /EVENT_REFRESH_DEBOUNCE_MS/);
   assert.match(script, /MIN_SPIN_MS/);
   assert.match(script, /isOwnMutation/);
   assert.match(script, /updateRefreshButtonVisual/);
+  assert.match(script, /shouldShowComposerUpdate/);
+  assert.match(script, /renderPopoverUpdateBanner/);
+  assert.match(script, /__agyQuotaUpdateAction/);
+  assert.match(script, /applyUpdateState/);
+
+  const html = renderPanelHtml({ version: '1.1.0' });
+  assert.match(html, /autoUpdateCheckEnabled/);
+  assert.match(html, /composerUpdateBadgeEnabled/);
+  assert.match(html, /\/api\/update\/check/);
+  assert.match(html, /\/api\/update\/apply/);
+  assert.match(html, /\/api\/update\/dismiss/);
+  // Verify inline <script> inside renderPanelHtml compiles cleanly
+  const scriptMatch = html.match(/<script>\s*([\s\S]*?)<\/script>\s*<\/body>/);
+  assert.ok(scriptMatch?.[1]);
+  assert.doesNotThrow(() => new Function(scriptMatch[1]));
 });
