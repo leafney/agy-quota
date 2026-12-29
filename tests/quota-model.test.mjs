@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifySidebarConversationState,
+  createQuotaFloorTracker,
   formatCompactTokens,
   formatPercent,
+  formatQuotaPercent,
   formatResetCountdown,
+  formatSyncAge,
   formatWeeklyPaceLines,
   hasExpiredQuotaWindow,
   resolveHaloTone,
@@ -25,6 +28,86 @@ test('formatPercent supports 0, 1, and 2 decimal places', () => {
   assert.equal(formatPercent(0.8326, 2), '83.26%');
   assert.equal(formatPercent(1, 2), '100.00%');
   assert.equal(formatPercent(null, 1), '--');
+});
+
+test('formatQuotaPercent truncates downward safely without IEEE-754 underflow', () => {
+  assert.equal(formatQuotaPercent(0.9396, 0), '93%');
+  assert.equal(formatQuotaPercent(0.9396, 1), '93.9%');
+  assert.equal(formatQuotaPercent(0.9396, 2), '93.96%');
+  assert.equal(formatQuotaPercent(0.9999, 0), '99%');
+  assert.equal(formatQuotaPercent(0.9999, 1), '99.9%');
+  assert.equal(formatQuotaPercent(0.9999, 2), '99.99%');
+  assert.equal(formatQuotaPercent(1, 0), '100%');
+  assert.equal(formatQuotaPercent(1, 1), '100.0%');
+  assert.equal(formatQuotaPercent(0, 1), '0.0%');
+  assert.equal(formatQuotaPercent(0.58, 0), '58%');
+  assert.equal(formatQuotaPercent(0.58, 1), '58.0%');
+  assert.equal(formatQuotaPercent(0.29, 0), '29%');
+  assert.equal(formatQuotaPercent(0.29, 1), '29.0%');
+  assert.equal(formatQuotaPercent(0.57, 0), '57%');
+  assert.equal(formatQuotaPercent(null, 1), '--');
+});
+
+test('formatSyncAge formats relative sync age in English and Simplified Chinese', () => {
+  const now = Date.UTC(2026, 11, 29, 10, 0, 0);
+  assert.equal(formatSyncAge(0, now, 'en'), '');
+  assert.equal(formatSyncAge(now - 2_000, now, 'en'), 'Just now');
+  assert.equal(formatSyncAge(now - 2_000, now, 'zh-CN'), '刚刚');
+  assert.equal(formatSyncAge(now - 12_000, now, 'en'), '12s ago');
+  assert.equal(formatSyncAge(now - 12_000, now, 'zh-CN'), '12秒前');
+  assert.equal(formatSyncAge(now - 180_000, now, 'en'), '3m ago');
+  assert.equal(formatSyncAge(now - 180_000, now, 'zh-CN'), '3分钟前');
+  assert.equal(formatSyncAge(now - 7_200_000, now, 'en'), '2h ago');
+  assert.equal(formatSyncAge(now - 7_200_000, now, 'zh-CN'), '2小时前');
+});
+
+test('createQuotaFloorTracker clamps same-window minor rebounds and releases on reset, jump, or account switch', () => {
+  const tracker = createQuotaFloorTracker();
+  const baseNow = Date.UTC(2026, 11, 29, 10, 0, 0);
+  const reset5h = baseNow + 4 * 3600_000;
+  const resetWeekly = baseNow + 6 * 86400_000;
+  const makeGroups = (f5, fw, r5 = reset5h, rw = resetWeekly, now = baseNow) => summarizeQuotaGroups([
+    {
+      displayName: 'Gemini',
+      buckets: [
+        { bucketId: 'gemini_5h', remainingFraction: f5, resetTimeMs: r5 },
+        { bucketId: 'gemini_weekly', remainingFraction: fw, resetTimeMs: rw }
+      ]
+    }
+  ], now);
+
+  // Initial snapshot and real drop
+  let res = tracker.apply(makeGroups(0.94, 0.984), { now: baseNow, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.94);
+  res = tracker.apply(makeGroups(0.931, 0.981), { now: baseNow + 30_000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.931);
+  assert.equal(res[0].weekly.fraction, 0.981);
+
+  // Minor upward server jitter (<5%) within same window is clamped
+  res = tracker.apply(makeGroups(0.9396, 0.984, reset5h + 20_000, resetWeekly), { now: baseNow + 60_000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.931);
+  assert.equal(res[0].weekly.fraction, 0.981);
+  assert.equal(res[0].fiveH.resetTimeMs, reset5h + 20_000);
+
+  // Window reset (resetTimeMs shifted forward > 2m) releases clamp even for small increase
+  const nextCycle5h = reset5h + 5 * 3600_000;
+  res = tracker.apply(makeGroups(0.96, 0.981, nextCycle5h, resetWeekly), { now: baseNow + 120_000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.96);
+
+  // Large upward jump (>=5%) releases clamp (replenishment / unannounced reset)
+  res = tracker.apply(makeGroups(0.80, 0.90, nextCycle5h, resetWeekly), { now: baseNow + 180_000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.80);
+  res = tracker.apply(makeGroups(0.86, 0.90, nextCycle5h, resetWeekly), { now: baseNow + 210_000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.86);
+
+  // Past previous resetTimeMs releases clamp
+  res = tracker.apply(makeGroups(0.88, 0.90, nextCycle5h + 5 * 3600_000, resetWeekly), { now: nextCycle5h + 1000, accountId: 'a@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.88);
+
+  // Switching account clears floors immediately
+  res = tracker.apply(makeGroups(0.89, 0.91, nextCycle5h + 5 * 3600_000, resetWeekly), { now: nextCycle5h + 2000, accountId: 'b@example.com' });
+  assert.equal(res[0].fiveH.fraction, 0.89);
+  assert.equal(res[0].weekly.fraction, 0.91);
 });
 
 test('formatCompactTokens formats token counts cleanly', () => {
@@ -167,6 +250,12 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   });
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /EVENT_REFRESH_DEBOUNCE_MS/);
+  assert.match(script, /POPOVER_OPEN_STALE_MS = 8000/);
+  assert.match(script, /FOCUS_REFRESH_STALE_MS = 15000/);
+  assert.match(script, /formatQuotaPct/);
+  assert.match(script, /applyMonotonicClamp/);
+  assert.match(script, /formatSyncAge/);
+  assert.match(script, /agy-quota-pop-synced/);
   assert.match(script, /MIN_SPIN_MS/);
   assert.match(script, /isOwnMutation/);
   assert.match(script, /updateRefreshButtonVisual/);
