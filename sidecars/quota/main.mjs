@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { installationPaths } from '../../lib/paths.mjs';
 import { createSettingsStore } from '../../lib/settings-store.mjs';
+import { createDailyQuotaStore } from '../../lib/daily-quota-store.mjs';
 import {
   buildManualLaunchCommand,
   createRelaunchController,
@@ -20,6 +21,7 @@ async function main() {
   const appVersion = detectAntigravityVersion({ appPath });
   const launchCommand = buildManualLaunchCommand({ appPath });
   const settingsStore = createSettingsStore(paths.settingsFile);
+  const dailyQuotaStore = createDailyQuotaStore(paths.dailyQuotaStateFile);
   const relaunchController = createRelaunchController({
     stateFile: paths.relaunchStateFile,
     appPath
@@ -32,6 +34,7 @@ async function main() {
   const injector = createCdpInjector({
     version: PLUGIN_VERSION,
     settingsStore,
+    dailyQuotaStore,
     relaunchController,
     updateManager,
     appVersion

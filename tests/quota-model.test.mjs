@@ -177,8 +177,9 @@ test('hasExpiredQuotaWindow detects crossed reset boundary for non-full buckets'
 test('buildRendererInjectionScript compiles cleanly and preserves refresh feedback and update badge hooks', () => {
   const script = buildRendererInjectionScript({
     version: '1.1.0',
-    initialSettings: { composerUpdateBadgeEnabled: true },
-    initialUpdate: { phase: 'available', latestVersion: '1.2.0', hasUndismissedBanner: true }
+    initialSettings: { composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget' },
+    initialUpdate: { phase: 'available', latestVersion: '1.2.0', hasUndismissedBanner: true },
+    initialDailyState: { version: 1, entries: { gemini: { cycleKey: '5995408', dayIndex: 2, dayStartFraction: 0.99, updatedAt: 1798622817000 } } }
   });
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /EVENT_REFRESH_DEBOUNCE_MS/);
@@ -191,6 +192,10 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /createOverlayHealthTracker/);
   assert.match(script, /pruneDetachedMounts/);
   assert.match(script, /routeSyncRaf/);
+  assert.match(script, /resolveDailyWeeklyQuota/);
+  assert.match(script, /agy-quota-daily-band/);
+  assert.match(script, /__agyQuotaSaveDailyState/);
+  assert.match(script, /syncDailyBaselines/);
   assert.match(script, /MIN_SPIN_MS/);
   assert.match(script, /isOwnMutation/);
   assert.match(script, /updateRefreshButtonVisual/);
@@ -202,6 +207,12 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   const html = renderPanelHtml({ version: '1.1.0', platform: 'win32' });
   assert.match(html, /autoUpdateCheckEnabled/);
   assert.match(html, /composerUpdateBadgeEnabled/);
+  assert.match(html, /popoverDailyQuotaGroup/);
+  assert.match(html, /popoverDailyWeeklyQuotaMode/);
+  assert.ok(
+    html.indexOf("value: 'off'") < html.indexOf("value: 'live'")
+    && html.indexOf("value: 'live'") < html.indexOf("value: 'budget'")
+  );
   assert.match(html, /windowsDesktopShortcutEnabled/);
   assert.match(html, /shortcutFeedback/);
   assert.match(html, /startupSection/);
