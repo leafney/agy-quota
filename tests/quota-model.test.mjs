@@ -188,6 +188,9 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.doesNotMatch(script, /formatQuotaPct/);
   assert.match(script, /formatSyncAge/);
   assert.match(script, /agy-quota-pop-synced/);
+  assert.match(script, /createOverlayHealthTracker/);
+  assert.match(script, /pruneDetachedMounts/);
+  assert.match(script, /routeSyncRaf/);
   assert.match(script, /MIN_SPIN_MS/);
   assert.match(script, /isOwnMutation/);
   assert.match(script, /updateRefreshButtonVisual/);
