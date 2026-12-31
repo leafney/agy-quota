@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -16,6 +16,7 @@ import {
   detectAntigravityVersion,
   detectWindowsAntigravityPath,
   encodePowerShellCommand,
+  hasRecentActiveConversationWal,
   supportsOneClickRelaunch,
   syncWindowsDesktopShortcut
 } from '../lib/launcher-control.mjs';
@@ -77,8 +78,38 @@ test('relaunch controller enforces circuit breaker on macOS and disables auto-re
       platform: 'darwin',
       cooldownMs: 60_000,
       now: () => clock,
+      hasActiveWal: () => false,
       spawnRelaunch: () => { spawnCount += 1; }
     });
+
+    // Active conversation WAL blocks auto-relaunch safely
+    const walDir = join(dir, 'conversations');
+    const walCtrl = createRelaunchController({
+      stateFile: join(dir, 'relaunch-wal.json'),
+      platform: 'darwin',
+      cooldownMs: 60_000,
+      now: () => Date.now(),
+      conversationsDir: walDir,
+      spawnRelaunch: () => { spawnCount += 1; }
+    });
+    assert.equal(hasRecentActiveConversationWal({ conversationsDir: walDir }), false);
+    const activeWal = join(dir, 'active-conv.db-wal');
+    writeFileSync(activeWal, Buffer.alloc(8192, 1));
+    assert.equal(hasRecentActiveConversationWal({ conversationsDir: dir, windowSec: 30 }), true);
+    const blockedWal = walCtrl.triggerAutoRelaunch({ healthState: 'cdp_missing', appVersion: '2.5.0', autoEnabled: true });
+    assert.equal(blockedWal.triggered, true); // walDir empty -> allowed
+    const walGuardCtrl = createRelaunchController({
+      stateFile: join(dir, 'relaunch-wal-guard.json'),
+      platform: 'darwin',
+      cooldownMs: 60_000,
+      now: () => Date.now(),
+      conversationsDir: dir,
+      spawnRelaunch: () => { spawnCount += 1; }
+    });
+    const skippedWal = walGuardCtrl.triggerAutoRelaunch({ healthState: 'cdp_missing', appVersion: '2.5.0', autoEnabled: true });
+    assert.equal(skippedWal.triggered, false);
+    assert.equal(skippedWal.reason, 'active-conversation');
+    spawnCount = 0;
 
     assert.equal(supportsOneClickRelaunch('darwin'), true);
     assert.equal(supportsOneClickRelaunch('win32'), false);

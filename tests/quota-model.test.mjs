@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifySidebarConversationState,
+  cleanModelLabel,
+  extractGroupModelNames,
   formatCompactTokens,
   formatPercent,
   formatResetCountdown,
   formatSyncAge,
   formatWeeklyPaceLines,
   hasExpiredQuotaWindow,
+  normalizeModelMatchKey,
   resolveHaloTone,
   resolveIndicatorItemColor,
   resolveIndicatorItems,
@@ -61,14 +64,43 @@ test('classifySidebarConversationState distinguishes running, waiting, and idle 
   assert.equal(classifySidebarConversationState({ status: 2, annotations: { archived: true } }), 'idle');
 });
 
-test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and unknown models', () => {
-  const groups = [{ key: 'gemini' }, { key: 'claude' }];
+test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and description-listed custom models', () => {
+  const groups = [
+    { key: 'gemini', description: 'Models within this group: Gemini Neon, Gemini Carbon.' },
+    { key: 'claude', description: 'Models within this group: Claude Sonnet 4.5, GPT-5.' },
+    { key: 'codename', description: 'Models within this group: Nebula Alpha.' }
+  ];
+  assert.deepEqual(extractGroupModelNames(groups[0].description), ['Gemini Neon', 'Gemini Carbon']);
+  assert.equal(cleanModelLabel('选择模型：Gemini Neon (极高)。智能体运行期间无法切换模型'), 'Gemini Neon (极高)');
+  assert.equal(normalizeModelMatchKey('Gemini Neon (极高)'), 'geminineonextrahigh');
   assert.equal(resolveModelQuotaGroup('Gemini Neon Medium', groups), 'gemini');
   assert.equal(resolveModelQuotaGroup('Claude Sonnet 4', groups), 'claude');
   assert.equal(resolveModelQuotaGroup('GPT-5', groups), 'claude');
   assert.equal(resolveModelQuotaGroup('Orchestrator (Neon)', groups), 'gemini');
   assert.equal(resolveModelQuotaGroup('Orchestrator (Claude)', groups), 'claude');
+  assert.equal(resolveModelQuotaGroup('Nebula Alpha (高)', groups), 'codename');
   assert.equal(resolveModelQuotaGroup('Custom Unknown', groups), '');
+});
+
+test('summarizeQuotaGroups retains disabled paused 5h bucket while preferring active weekly window in auto mode', () => {
+  const now = Date.UTC(2026, 11, 31, 10, 0, 0);
+  const [group] = summarizeQuotaGroups([
+    {
+      displayName: 'Gemini Models',
+      description: 'Models within this group: Gemini Neon.',
+      buckets: [
+        { bucketId: 'gemini_5h', remainingFraction: 0.72, resetTimeMs: now + 3600_000, disabled: true, description: 'Weekly limit reached' },
+        { bucketId: 'gemini_weekly', remainingFraction: 0, resetTimeMs: now + 3 * 86400_000, disabled: false }
+      ]
+    }
+  ], now);
+  assert.equal(group.fiveH.disabled, true);
+  assert.equal(group.fiveH.disabledReason, 'Weekly limit reached');
+  assert.equal(group.weekly.disabled, false);
+  assert.equal(resolveSingleWindow(group, 'auto').window, 'weekly');
+  assert.equal(resolveSingleWindow(group, 'auto').pct, 0);
+  assert.equal(resolveIndicatorItems(group, 'both')[0].disabled, true);
+  assert.equal(hasExpiredQuotaWindow([{ fiveH: { fraction: 0.5, resetTimeMs: now - 1000, disabled: true } }], now), false);
 });
 
 test('resolveHaloTone respects threshold boundaries and monochrome mode', () => {
@@ -192,6 +224,10 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /createOverlayHealthTracker/);
   assert.match(script, /pruneDetachedMounts/);
   assert.match(script, /routeSyncRaf/);
+  assert.match(script, /tapCloudCodeService/);
+  assert.match(script, /untapCloudCodeService/);
+  assert.match(script, /readTriggerModelLabel/);
+  assert.match(script, /agy-quota-row-disabled/);
   assert.match(script, /resolveDailyWeeklyQuota/);
   assert.match(script, /agy-quota-daily-band/);
   assert.match(script, /agy-quota-daily-val/);
