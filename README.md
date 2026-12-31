@@ -22,18 +22,20 @@
 - Displays the current conversation's context usage right next to the model selector (`0%` on empty chats).
 - Click to open a compact breakdown popover showing compaction count, used/free tokens, and cached context vs. new input split.
 
-### 2. Composer Quota Indicator & Popover
-- Shows remaining model quota beside the context ring with flexible window modes: `5h + Weekly`, `Auto (Lower)`, `5h Limit`, or `Weekly Limit`.
+### 2. Composer Quota Indicator, Session Status Dot & Popover
+- Shows remaining model quota beside the context ring with flexible window modes: `5h + Weekly`, `Auto (Lower)`, `5h Limit`, or `Weekly Limit` (with paused `5h` buckets dimmed cleanly when the weekly limit is reached).
 - Includes 6 selectable color palettes (`Status`, `Ocean`, `Aurora`, `Coral`, `Sunset`, `Slate`), optional compact period labels (`5h / W`), and customizable decimal precision (`0`, `1`, or `2` decimal places).
-- Click to expand the full Account Quota popover with reset countdowns, weekly pace summary (surplus/deficit & daily budget projection), and manual refresh.
+- Optional **Session Status Dot** (off by default) renders an independent 4-state indicator dot to the right of the quota indicator: steady green when ready, pulsing blue while running, pulsing amber when waiting/retrying, and pulsing red on connection or execution error.
+- Click to expand the full Account Quota popover with reset countdowns, weekly pace summary (surplus/deficit & daily budget projection), optional **Est. Daily Weekly Quota** for Gemini (`Live Split` or `Daily Budget`, with `Calendar Day (00:00)` or `Weekly Cycle (24h)` reset boundary), and manual refresh.
 
 ### 3. Composer Quota Halo
 - Renders an outer SVG quota halo around the composer frame (`>=50%` teal, `20%-49%` amber, `<20%` red).
 - Supports `5h`, `Auto (Lower)`, or `Weekly` tracking, with `Status Color` or low-distraction `Monochrome` styling.
 
-### 4. Sidebar Running Highlight
+### 4. Sidebar Running Highlight & Bottom-Left Quota Card
 - Highlights active sidebar conversations with a subtle 3px left breathing bar and soft background tint (`Teal` or `Theme Blue`).
 - Automatically switches to amber when a conversation is waiting for confirmation and fades out when idle.
+- Optional **Sidebar Quota Card** (off by default) pins a compact, display-only 5h / Weekly quota card directly above the bottom-left **Settings** button so you can glance at limits even with the composer indicator hidden.
 
 ### 5. Composer Workspace & Git Branch Bar
 - Displays the current host (`This Computer`), active workspace folder, and Git branch directly above the composer.
@@ -41,7 +43,7 @@
 
 ### 6. Side Panel Controls, Auto-Update & Compatibility Guard
 - Native Antigravity Aux Pane (`Quota`) with real-time `English` (default) / `简体中文` switching and a master enable toggle.
-- Built-in CDP connection diagnostics, macOS one-click **Relaunch with Debug Port** & circuit-breaker-protected auto-relaunch, Windows **Desktop Launch Shortcut** (`Antigravity (Quota)`), and compatibility guards for Antigravity updates.
+- Built-in CDP connection diagnostics, macOS one-click **Relaunch with Debug Port** & active-conversation-guarded circuit-breaker auto-relaunch, Windows **Shortcut Debug Port** (defaults to patching native Desktop/Start Menu/Taskbar shortcuts in place, with an option to create a separate `Antigravity (Quota)` Desktop icon; both cleanly restore on disable/uninstall), and compatibility guards for Antigravity updates.
 - **Cross-Platform Auto-Update (macOS / Linux / Windows)**: Silently checks GitHub Releases' static `latest.json` once every 24 hours (no REST API rate limits; toggleable via Switch). Supports one-click in-app update with SHA256 verification and automatic rollback, plus an optional **Composer Update Indicator** toggle (off by default) that adds a red dot at the center of the quota rings and a clickable update bar at the top of the quota popover.
 
 ---
@@ -84,7 +86,7 @@ Agents installing this plugin should follow these exact steps:
 5. **Report to user**:
    - Report the installed version and installation path.
    - Remind the user to restart Antigravity (or toggle `agy-quota` off and on in Plugins Manager if already installed).
-   - Tell the user to open the plugin settings panel from the **top-right auxiliary pane dropdown (`+`) → `Quota`** (NOT the left sidebar **Plugins** page, which only manages enable/disable status), then enable the local debug port: on macOS click **Relaunch with Debug Port** (and optionally turn on **Auto-relaunch when debug port is missing**); on Windows click **Create Desktop Shortcut** (or turn on **Desktop Launch Shortcut (Windows)**), quit Antigravity completely including tray, and reopen from the **`Antigravity (Quota)`** Desktop shortcut.
+   - Tell the user to open the plugin settings panel from the **top-right auxiliary pane dropdown (`+`) → `Quota`** (NOT the left sidebar **Plugins** page, which only manages enable/disable status), then enable the local debug port: on macOS click **Relaunch with Debug Port** (and optionally turn on **Auto-relaunch when debug port is missing**); on Windows turn on **Windows Shortcut Debug Port** (defaults to patching native shortcuts in place, or switch to creating a separate `Antigravity (Quota)` Desktop icon), quit Antigravity completely including tray, and reopen from the icon.
 
 </details>
 
@@ -141,7 +143,7 @@ Restart Antigravity once after installation for the plugin to load. If you are u
 #### Recommended First-Time Configuration
 1. **Enable the local debug port**:
    - **macOS**: If the top status card shows **Debug Port Not Active**, click **Relaunch with Debug Port** in the `Quota` panel, and optionally turn on **Startup & Launch → Auto-relaunch when debug port is missing** right below the status card (circuit-breaker protected).
-   - **Windows (Recommended)**: Click **Create Desktop Shortcut** in the top status card (or turn on **Startup & Launch → Desktop Launch Shortcut (Windows)**, off by default). This creates a native **`Antigravity (Quota)`** shortcut on your Desktop that launches directly with `--remote-debugging-port=0` (can be pinned to Taskbar; turning the switch off removes it automatically). Quit Antigravity completely (including any system tray icon) and double-click that Desktop shortcut to launch — no secondary restart needed afterwards.
+   - **Windows (Recommended)**: Click **Patch Native Shortcuts** in the top status card (or turn on **Startup & Launch → Windows Shortcut Debug Port**, off by default). By default it patches your existing native Antigravity shortcuts (Desktop, Start Menu, Taskbar) in place with `--remote-debugging-port=0`, or you can switch **Shortcut Mode** to **Create Separate Icon** (`Antigravity (Quota)`). Turning the switch off or uninstalling cleanly restores native shortcuts and removes any extra icon. Quit Antigravity completely (including any system tray icon) and relaunch from the icon — no secondary restart needed afterwards.
    - **Linux**: Quit Antigravity completely and launch it with `antigravity --remote-debugging-port=0`.
 2. **Customize appearance & preferences**: Switch UI language (`English` / `简体中文`) and toggle context ring, quota indicator palettes, quota halo, workspace/branch bar, or update notifications to match your workflow.
 
@@ -211,8 +213,12 @@ If you no longer have the source directory locally:
 | `sidecars/quota/sidecar.json` | Sidecar process and Aux Pane UI registration. |
 | `sidecars/quota/main.mjs` | Sidecar entrypoint wiring settings store, CDP injector, relaunch controller, and Aux Pane HTTP server. |
 | `lib/cdp-injector.mjs` | Local CDP discovery, WebSocket connection, script injection, and health/compatibility state machine. |
-| `lib/renderer-ui.mjs` | Injected browser overlay UI (context ring, quota indicator & popover, quota halo, sidebar running highlight, workspace & Git branch bar). |
-| `lib/quota-model.mjs` | Quota parsing, 5h/weekly window aggregation, and pace/budget projection logic. |
+| `lib/renderer-ui.mjs` | Injected browser overlay UI (context ring, quota indicator & popover, session status dot, quota halo, sidebar running highlight & quota card, workspace & Git branch bar). |
+| `lib/quota-model.mjs` | Quota parsing, single-source model group matching, 5h/weekly window aggregation, and pace/budget projection logic. |
+| `lib/daily-weekly-quota.mjs` | Pure daily weekly-quota estimator (`live` / `budget`, `calendar` / `cycle` boundary), embedded verbatim into the renderer. |
+| `lib/daily-quota-store.mjs` | Atomic local JSON persistence (`daily-quota-state.json`) for daily weekly-quota baselines. |
+| `lib/session-status.mjs` | Pure 4-state session status state machine (`ready` / `running` / `waiting` / `error`), embedded verbatim into the renderer. |
+| `lib/overlay-health.mjs` | Overlay mount health & compatibility self-healing state machine. |
 | `lib/context-reader.mjs` | Conversation context token and compaction metrics reader. |
 | `lib/git-context.mjs` | Workspace folder resolution, Git branch listing, dirty status check, and branch switching. |
 | `lib/sidecar-panel.mjs` | Aux Pane web UI and local HTTP API for reading/updating settings and triggering relaunch/recheck. |
