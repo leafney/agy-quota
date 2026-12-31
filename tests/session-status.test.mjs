@@ -16,9 +16,21 @@ test('evaluateSessionStatus covers ready, running, waiting, and error transition
     live: { hasProvider: false, stopBtnActive: true }
   }).state, 'running');
 
-  // Waiting: confirmation, retry, >= 60s wait, or 3s-11s disconnect
+  // Waiting: confirmation (including while aspStatus stays RUNNING=2 or DOM fallback), retry, >= 60s wait, or 3s-11s disconnect
   assert.equal(evaluateSessionStatus({
     live: { hasProvider: true, hasTrajectory: true, aspStatus: 4, hasWaitingSteps: true }
+  }).state, 'waiting');
+  assert.equal(evaluateSessionStatus({
+    live: { hasProvider: true, hasTrajectory: true, aspStatus: 2, effRunStatus: 2, stopBtnActive: true, hasWaitingSteps: true }
+  }).state, 'waiting');
+  assert.equal(evaluateSessionStatus({
+    live: { hasProvider: false, stopBtnActive: true, waitingConfirm: true }
+  }).state, 'waiting');
+  assert.equal(evaluateSessionStatus({
+    live: { hasProvider: true, hasTrajectory: true, aspStatus: 2, effRunStatus: 2, stopBtnActive: true, loadingText: '正在等待用户输入.' }
+  }).state, 'waiting');
+  assert.equal(evaluateSessionStatus({
+    live: { hasProvider: true, hasTrajectory: true, aspStatus: 2, effRunStatus: 2, execCase: 'waitingForPermission' }
   }).state, 'waiting');
   assert.equal(evaluateSessionStatus({
     live: { hasProvider: true, hasTrajectory: true, effRunStatus: 2, loadingText: 'Model unavailable, retrying attempt 2/5' }

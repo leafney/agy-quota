@@ -249,7 +249,8 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /onNetworkChange/);
   assert.match(script, /\.agy-quota-status-dot\{animation:none\}/);
   assert.doesNotMatch(script, /\bextractConversationId\b/);
-  assert.match(script, /const cid = currentConversationId\(\);/);
+  assert.match(script, /const summaryWaiting = classifySidebarState\(summary\) === 'waiting';/);
+  assert.match(script, /inline-permission-card/);
   assert.match(script, /resolveDailyWeeklyQuota/);
   assert.match(script, /agy-quota-daily-band/);
   assert.match(script, /agy-quota-daily-val/);
