@@ -100,6 +100,8 @@ test('summarizeQuotaGroups retains disabled paused 5h bucket while preferring ac
   assert.equal(resolveSingleWindow(group, 'auto').window, 'weekly');
   assert.equal(resolveSingleWindow(group, 'auto').pct, 0);
   assert.equal(resolveIndicatorItems(group, 'both')[0].disabled, true);
+  assert.equal(resolveIndicatorItemColor({ window: '5h', fraction: 0.72, disabled: true }, 'semantic'), '#64748B');
+  assert.equal(resolveIndicatorItemColor({ window: '5h', fraction: 0.72, disabled: true }, 'ocean'), '#64748B');
   assert.equal(hasExpiredQuotaWindow([{ fiveH: { fraction: 0.5, resetTimeMs: now - 1000, disabled: true } }], now), false);
 });
 
@@ -237,8 +239,11 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.doesNotMatch(script, /agy-quota-ring-box/);
   assert.match(script, /agy-quota-status-slot/);
   assert.match(script, /agy-quota-status-dot/);
+  assert.match(script, /clk\.cid !== cid/);
+  assert.match(script, /onNetworkChange/);
+  assert.match(script, /\.agy-quota-status-dot\{animation:none\}/);
   assert.doesNotMatch(script, /\bextractConversationId\b/);
-  assert.match(script, /Boolean\(currentConversationId\(\)\)/);
+  assert.match(script, /const cid = currentConversationId\(\);/);
   assert.match(script, /resolveDailyWeeklyQuota/);
   assert.match(script, /agy-quota-daily-band/);
   assert.match(script, /agy-quota-daily-val/);
