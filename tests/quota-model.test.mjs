@@ -250,15 +250,15 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   const html = renderPanelHtml({ version: '1.1.0', platform: 'win32' });
   assert.match(html, /autoUpdateCheckEnabled/);
   assert.match(html, /composerUpdateBadgeEnabled/);
+  assert.match(html, /popoverDailyQuotaEnabled/);
+  assert.match(html, /popoverDailyQuotaRow/);
   assert.match(html, /popoverDailyQuotaGroup/);
   assert.match(html, /popoverDailyWeeklyQuotaMode/);
   assert.match(html, /popoverDailyBoundaryRow/);
   assert.match(html, /popoverDailyBoundaryGroup/);
   assert.match(html, /popoverDailyWeeklyQuotaBoundary/);
-  assert.ok(
-    html.indexOf("value: 'off'") < html.indexOf("value: 'live'")
-    && html.indexOf("value: 'live'") < html.indexOf("value: 'budget'")
-  );
+  assert.doesNotMatch(html, /value:\s*'off'/);
+  assert.ok(html.indexOf("value: 'live'") > 0 && html.indexOf("value: 'live'") < html.indexOf("value: 'budget'"));
   assert.ok(html.indexOf("value: 'calendar'") < html.indexOf("value: 'cycle'"));
   assert.match(html, /windowsDesktopShortcutEnabled/);
   assert.match(html, /windowsDesktopShortcutMode/);
