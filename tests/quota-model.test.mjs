@@ -255,6 +255,9 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   );
   assert.ok(html.indexOf("value: 'calendar'") < html.indexOf("value: 'cycle'"));
   assert.match(html, /windowsDesktopShortcutEnabled/);
+  assert.match(html, /windowsDesktopShortcutMode/);
+  assert.match(html, /desktopShortcutModeGroup/);
+  assert.ok(html.indexOf("value: 'patch_native'") < html.indexOf("value: 'create_separate'"));
   assert.match(html, /shortcutFeedback/);
   assert.match(html, /startupSection/);
   assert.match(html, /autoRelaunchRow/);

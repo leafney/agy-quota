@@ -14,6 +14,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().autoRelaunchOnMissingCdp, false);
     assert.equal(store.get().windowsDesktopShortcutEnabled, false);
+    assert.equal(store.get().windowsDesktopShortcutMode, 'patch_native');
     assert.equal(store.get().autoUpdateCheckEnabled, true);
     assert.equal(store.get().composerUpdateBadgeEnabled, false);
     assert.equal(store.get().popoverDailyWeeklyQuotaMode, 'off');
@@ -21,7 +22,7 @@ test('settings-store defaults to English and persists valid updates atomically',
 
     let notified = null;
     store.subscribe(next => { notified = next; });
-    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'cycle', unknownField: 'ignored' });
+    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', windowsDesktopShortcutMode: 'create_separate', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'cycle', unknownField: 'ignored' });
 
     assert.equal(notified.enabled, false);
     assert.equal(notified.language, 'zh-CN');
@@ -32,6 +33,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(notified.composerUpdateBadgeEnabled, true);
     assert.equal(notified.popoverDailyWeeklyQuotaMode, 'budget');
     assert.equal(notified.popoverDailyWeeklyQuotaBoundary, 'cycle');
+    assert.equal(notified.windowsDesktopShortcutMode, 'create_separate');
     assert.equal('unknownField' in notified, false);
 
     const reloaded = createSettingsStore(file);
@@ -44,6 +46,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(reloaded.get().composerUpdateBadgeEnabled, true);
     assert.equal(reloaded.get().popoverDailyWeeklyQuotaMode, 'budget');
     assert.equal(reloaded.get().popoverDailyWeeklyQuotaBoundary, 'cycle');
+    assert.equal(reloaded.get().windowsDesktopShortcutMode, 'create_separate');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -57,7 +60,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', popoverDailyWeeklyQuotaBoundary: 'hourly', haloEnabled: 'yes', sidebarRunningTone: 'neon', windowsDesktopShortcutEnabled: 'yes', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', popoverDailyWeeklyQuotaBoundary: 'hourly', haloEnabled: 'yes', sidebarRunningTone: 'neon', windowsDesktopShortcutEnabled: 'yes', windowsDesktopShortcutMode: 'invalid_mode', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
     assert.equal(store.get().indicatorPalette, 'semantic');
@@ -70,6 +73,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     assert.equal(store.get().sidebarRunningTone, 'teal');
     assert.equal(store.get().composerGitBarEnabled, true);
     assert.equal(store.get().windowsDesktopShortcutEnabled, false);
+    assert.equal(store.get().windowsDesktopShortcutMode, 'patch_native');
     assert.equal(store.get().autoUpdateCheckEnabled, true);
     assert.equal(store.get().composerUpdateBadgeEnabled, false);
   } finally {

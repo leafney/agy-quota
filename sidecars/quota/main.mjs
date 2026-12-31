@@ -53,12 +53,26 @@ async function main() {
     launchCommand,
     getStatus,
     onUpdateSettings: patch => {
-      if (patch && typeof patch.windowsDesktopShortcutEnabled === 'boolean') {
+      const prev = settingsStore.get();
+      const touchesShortcut = Boolean(
+        patch && (
+          typeof patch.windowsDesktopShortcutEnabled === 'boolean'
+          || (typeof patch.windowsDesktopShortcutMode === 'string' && prev.windowsDesktopShortcutEnabled)
+        )
+      );
+      if (touchesShortcut) {
+        const nextEnabled = typeof patch.windowsDesktopShortcutEnabled === 'boolean'
+          ? patch.windowsDesktopShortcutEnabled
+          : prev.windowsDesktopShortcutEnabled;
+        const nextMode = typeof patch.windowsDesktopShortcutMode === 'string'
+          ? patch.windowsDesktopShortcutMode
+          : prev.windowsDesktopShortcutMode;
         const shortcutResult = syncWindowsDesktopShortcut({
-          enabled: patch.windowsDesktopShortcutEnabled,
+          enabled: nextEnabled,
+          mode: nextMode,
           appPath
         });
-        if (!shortcutResult.ok && patch.windowsDesktopShortcutEnabled) {
+        if (!shortcutResult.ok && nextEnabled && typeof patch.windowsDesktopShortcutEnabled === 'boolean') {
           settingsStore.update({ ...patch, windowsDesktopShortcutEnabled: false });
           return { ...getStatus(), shortcutResult };
         }
