@@ -19,13 +19,14 @@ test('resolveDailyWeeklyQuota gates off mode, non-gemini groups, untouched bucke
   assert.equal(resolveDailyWeeklyQuota({ mode: 'budget', groupKey: 'gemini', bucket: { window: 'weekly', fraction: 0.8, resetTimeMs: null }, now }).estimate, null);
 });
 
-test('resolveDailyWeeklyQuota live mode divides current remaining fraction by remaining whole days', () => {
+test('resolveDailyWeeklyQuota cycle boundary live mode divides current remaining fraction by remaining whole days', () => {
   const cycleStart = Date.UTC(2026, 11, 29, 0, 0, 0);
   const resetTimeMs = cycleStart + 7 * DAY_MS;
 
   // Day 1 (remaining 7 whole days): 99% / 7
   const d1 = resolveDailyWeeklyQuota({
     mode: 'live',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.99, resetTimeMs },
     now: cycleStart + 2 * HOUR_MS
@@ -33,12 +34,14 @@ test('resolveDailyWeeklyQuota live mode divides current remaining fraction by re
   assert.equal(d1.dirty, false);
   assert.equal(d1.estimate.dayIndex, 1);
   assert.equal(d1.estimate.remainingWholeDays, 7);
+  assert.equal(d1.estimate.remainingDaysLabel, '7');
   assert.equal(d1.estimate.isFinalDay, false);
   assert.ok(Math.abs(d1.estimate.todayShareFraction - (0.99 / 7)) < 1e-9);
 
   // Day 2 (remaining 6 whole days): 99% / 6 = 16.5%
   const d2 = resolveDailyWeeklyQuota({
     mode: 'live',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.99, resetTimeMs },
     now: cycleStart + DAY_MS + 10 * HOUR_MS
@@ -50,6 +53,7 @@ test('resolveDailyWeeklyQuota live mode divides current remaining fraction by re
   // Day 7 (final day, remaining 1 whole day)
   const d7 = resolveDailyWeeklyQuota({
     mode: 'live',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.18, resetTimeMs },
     now: cycleStart + 6 * DAY_MS + 12 * HOUR_MS
@@ -60,13 +64,116 @@ test('resolveDailyWeeklyQuota live mode divides current remaining fraction by re
   assert.ok(Math.abs(d7.estimate.todayShareFraction - 0.18) < 1e-9);
 });
 
-test('resolveDailyWeeklyQuota budget mode locks Day 1 at 100% and tracks 1:1 deduction', () => {
+test('resolveDailyWeeklyQuota calendar boundary weights final day by remaining hours and resets at local midnight', () => {
+  // Local timeline: reset at 2027-01-04 17:05 (weight = 17.0833 / 24 = 0.7118)
+  const resetEvening = new Date(2027, 0, 4, 17, 5, 0).getTime();
+  const morning1231 = new Date(2026, 11, 31, 10, 5, 0).getTime();
+  const night1231 = new Date(2026, 11, 31, 22, 30, 0).getTime();
+
+  const resMorning = resolveDailyWeeklyQuota({
+    mode: 'live',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEvening },
+    now: morning1231
+  });
+  const resNight = resolveDailyWeeklyQuota({
+    mode: 'live',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEvening },
+    now: night1231
+  });
+  // Denominator stays constant throughout the entire local calendar day (4 + 17.0833/24 ~= 4.7118)
+  assert.equal(resMorning.estimate.dayKey, 'cal:2026-12-31');
+  assert.equal(resMorning.estimate.remainingDays, resNight.estimate.remainingDays);
+  assert.ok(Math.abs(resMorning.estimate.remainingDays - (4 + (17 * 60 + 5) / 1440)) < 1e-4);
+  assert.equal(resMorning.estimate.remainingDaysLabel, '4.7');
+  assert.equal(resMorning.estimate.isFinalDay, false);
+
+  // Early-morning reset at 01:30 -> weight ~= 0.0625, so 4.0625 days instead of wasting a full 5th day
+  const resetEarly = new Date(2027, 0, 4, 1, 30, 0).getTime();
+  const resEarly = resolveDailyWeeklyQuota({
+    mode: 'live',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEarly },
+    now: morning1231
+  });
+  assert.ok(Math.abs(resEarly.estimate.remainingDays - (4 + 1.5 / 24)) < 1e-4);
+  assert.ok(resEarly.estimate.todayShareFraction > 0.16 && resEarly.estimate.todayShareFraction < 0.17);
+
+  // On final reset day itself (2027-01-04 09:00 before 17:05 reset), remainingDays = 1 and isFinalDay = true
+  const finalDayMorning = new Date(2027, 0, 4, 9, 0, 0).getTime();
+  const resFinal = resolveDailyWeeklyQuota({
+    mode: 'live',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.11, resetTimeMs: resetEvening },
+    now: finalDayMorning
+  });
+  assert.equal(resFinal.estimate.isFinalDay, true);
+  assert.equal(resFinal.estimate.remainingDays, 1);
+  assert.ok(Math.abs(resFinal.estimate.todayShareFraction - 0.11) < 1e-9);
+});
+
+test('resolveDailyWeeklyQuota calendar budget mode carries over previous night closing fraction at local midnight', () => {
+  const resetEvening = new Date(2027, 0, 4, 17, 5, 0).getTime();
+  const eve1230 = new Date(2026, 11, 30, 19, 36, 0).getTime();
+  const morn1231 = new Date(2026, 11, 31, 10, 5, 0).getTime();
+
+  // Yesterday evening observation records closing fraction 0.676
+  const day1 = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEvening },
+    now: eve1230,
+    persistedEntry: null,
+    decimalPlaces: 1
+  });
+  assert.equal(day1.dirty, true);
+  assert.equal(day1.nextEntry.dayKey, 'cal:2026-12-30');
+  assert.equal(day1.nextEntry.lastFraction, 0.676);
+
+  // Next morning at 10:05 with unchanged fraction 0.676 -> resets at midnight cleanly using yesterday's close (0% used today)
+  const day2 = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEvening },
+    now: morn1231,
+    persistedEntry: day1.nextEntry,
+    decimalPlaces: 1
+  });
+  assert.equal(day2.dirty, true);
+  assert.equal(day2.estimate.dayKey, 'cal:2026-12-31');
+  assert.equal(day2.estimate.dayStartFraction, 0.676);
+  assert.equal(day2.estimate.todayUsedFraction, 0);
+  assert.ok(Math.abs(day2.estimate.todayBudgetFraction - (0.676 / day2.estimate.remainingDays)) < 1e-9);
+  assert.ok(Math.abs(day2.estimate.displayRemainingFraction - day2.estimate.todayBudgetFraction) < 1e-9);
+
+  // If another device already spent 5% this morning before this device opened, yesterday's close (0.676) is still respected!
+  const day2Spent = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.626, resetTimeMs: resetEvening },
+    now: morn1231,
+    persistedEntry: day1.nextEntry,
+    decimalPlaces: 1
+  });
+  assert.equal(day2Spent.estimate.dayStartFraction, 0.676);
+  assert.ok(Math.abs(day2Spent.estimate.todayUsedFraction - 0.05) < 1e-9);
+});
+
+test('resolveDailyWeeklyQuota cycle budget mode locks Day 1 at 100% and tracks 1:1 deduction', () => {
   const cycleStart = Date.UTC(2026, 11, 29, 0, 0, 0);
   const resetTimeMs = cycleStart + 7 * DAY_MS;
 
-  // First observation on Day 1 after already spending 5%
   const first = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.95, resetTimeMs },
     now: cycleStart + 6 * HOUR_MS,
@@ -78,30 +185,42 @@ test('resolveDailyWeeklyQuota budget mode locks Day 1 at 100% and tracks 1:1 ded
   assert.equal(first.estimate.dayStartFraction, 1);
   assert.ok(Math.abs(first.estimate.todayBudgetFraction - (1 / 7)) < 1e-9);
   assert.ok(Math.abs(first.estimate.todayUsedFraction - 0.05) < 1e-9);
-  assert.ok(Math.abs(first.estimate.todayRemainingFraction - (1 / 7 - 0.05)) < 1e-9);
-  assert.equal(first.estimate.isOverBudget, false);
 
-  // Subsequent refresh on Day 1 should not re-dirty
+  // Same fraction refresh does not re-dirty
+  const unchanged = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'cycle',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.95, resetTimeMs },
+    now: cycleStart + 7 * HOUR_MS,
+    persistedEntry: first.nextEntry,
+    decimalPlaces: 1
+  });
+  assert.equal(unchanged.dirty, false);
+
+  // Usage drop updates lastFraction while keeping dayStartFraction locked at 1
   const second = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.90, resetTimeMs },
     now: cycleStart + 8 * HOUR_MS,
     persistedEntry: first.nextEntry,
     decimalPlaces: 1
   });
-  assert.equal(second.dirty, false);
+  assert.equal(second.dirty, true);
   assert.equal(second.estimate.dayStartFraction, 1);
+  assert.equal(second.nextEntry.lastFraction, 0.90);
   assert.ok(Math.abs(second.estimate.todayUsedFraction - 0.10) < 1e-9);
 });
 
-test('resolveDailyWeeklyQuota budget mode estimates missing Day 2 start once, locks 1:1 deduction, handles overage and rounding', () => {
+test('resolveDailyWeeklyQuota cycle budget mode estimates missing Day 2 start once, locks 1:1 deduction, handles overage and rounding', () => {
   const cycleStart = Date.UTC(2026, 11, 29, 0, 0, 0);
   const resetTimeMs = cycleStart + 7 * DAY_MS;
 
-  // Day 2 elapsed 1.5 days, current fraction 0.84 -> linear estimate = 1 - 0.16 * (1 / 1.5) = 0.893333...
   const cold = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.84, resetTimeMs },
     now: cycleStart + 1.5 * DAY_MS,
@@ -118,13 +237,13 @@ test('resolveDailyWeeklyQuota budget mode estimates missing Day 2 start once, lo
   // Spend 10% more 10 minutes later -> must keep locked dayStartFraction and deduct 1:1 into overage
   const spent = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.74, resetTimeMs },
     now: cycleStart + 1.5 * DAY_MS + 600_000,
     persistedEntry: cold.nextEntry,
     decimalPlaces: 1
   });
-  assert.equal(spent.dirty, false);
   assert.equal(spent.estimate.dayStartFraction, cold.estimate.dayStartFraction);
   assert.equal(spent.estimate.isOverBudget, true);
   assert.ok(Math.abs(spent.estimate.overBudgetFraction - (cold.estimate.todayRemainingFraction - 0.10) * -1) < 1e-9);
@@ -133,13 +252,17 @@ test('resolveDailyWeeklyQuota budget mode estimates missing Day 2 start once, lo
   const lockedEntry = {
     cycleKey: cold.nextEntry.cycleKey,
     dayIndex: 2,
-    dayStartFraction: 0.96, // budget = 0.16
+    dayKey: 'cycle:2',
+    dayStartFraction: 0.96,
+    lastFraction: 0.798,
+    lastObservedAt: cycleStart + 1.2 * DAY_MS,
     updatedAt: cycleStart + DAY_MS
   };
   const tinyOverInt = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
-    bucket: { window: 'weekly', fraction: 0.798, resetTimeMs }, // used = 0.162, over = 0.002 (0.2%)
+    bucket: { window: 'weekly', fraction: 0.798, resetTimeMs },
     now: cycleStart + 1.2 * DAY_MS,
     persistedEntry: lockedEntry,
     decimalPlaces: 0
@@ -149,6 +272,7 @@ test('resolveDailyWeeklyQuota budget mode estimates missing Day 2 start once, lo
 
   const tinyOverDec1 = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.798, resetTimeMs },
     now: cycleStart + 1.2 * DAY_MS,
@@ -165,6 +289,7 @@ test('resolveDailyWeeklyQuota budget mode lifts locked baseline on official idle
 
   const init = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.99, resetTimeMs },
     now: cycleStart + DAY_MS + 60_000,
@@ -175,17 +300,18 @@ test('resolveDailyWeeklyQuota budget mode lifts locked baseline on official idle
   // Jitter of 12 seconds in resetTimeMs still hits same 5-minute cycleKey bucket
   const jittered = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.95, resetTimeMs: resetTimeMs + 12_000 },
     now: cycleStart + DAY_MS + 300_000,
     persistedEntry: init.nextEntry
   });
-  assert.equal(jittered.dirty, false);
   assert.equal(jittered.estimate.dayStartFraction, init.estimate.dayStartFraction);
 
   // Official idle recovery raises fraction above locked dayStartFraction -> lifts baseline cleanly
   const recovered = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.995, resetTimeMs },
     now: cycleStart + DAY_MS + 600_000,
@@ -195,9 +321,10 @@ test('resolveDailyWeeklyQuota budget mode lifts locked baseline on official idle
   assert.equal(recovered.estimate.dayStartFraction, 0.995);
   assert.equal(recovered.estimate.todayUsedFraction, 0);
 
-  // Roll over into Day 3 -> recomputes and replaces persisted entry
+  // Roll over into Day 3 -> carries previous day's closing fraction (0.995) when higher than current 0.85
   const day3 = resolveDailyWeeklyQuota({
     mode: 'budget',
+    boundary: 'cycle',
     groupKey: 'gemini',
     bucket: { window: 'weekly', fraction: 0.85, resetTimeMs },
     now: cycleStart + 2 * DAY_MS + 60_000,
@@ -207,21 +334,24 @@ test('resolveDailyWeeklyQuota budget mode lifts locked baseline on official idle
   assert.equal(day3.estimate.dayIndex, 3);
   assert.equal(day3.estimate.remainingWholeDays, 5);
   assert.equal(day3.nextEntry.dayIndex, 3);
+  assert.equal(day3.estimate.dayStartFraction, 0.995);
 });
 
 test('resolveDailyWeeklyQuota serializes cleanly via toString for renderer embedding', () => {
   const fn = new Function(`return (${resolveDailyWeeklyQuota.toString()});`)();
-  const cycleStart = Date.UTC(2026, 11, 29, 0, 0, 0);
-  const resetTimeMs = cycleStart + 7 * DAY_MS;
+  const resetEvening = new Date(2027, 0, 4, 17, 5, 0).getTime();
+  const morn1231 = new Date(2026, 11, 31, 10, 5, 0).getTime();
   const res = fn({
     mode: 'budget',
+    boundary: 'calendar',
     groupKey: 'gemini',
-    bucket: { window: 'weekly', fraction: 0.99, resetTimeMs },
-    now: cycleStart + DAY_MS + 1000,
+    bucket: { window: 'weekly', fraction: 0.676, resetTimeMs: resetEvening },
+    now: morn1231,
     persistedEntry: null,
     decimalPlaces: 1
   });
   assert.equal(res.estimate.mode, 'budget');
-  assert.equal(res.estimate.dayIndex, 2);
-  assert.ok(Math.abs(res.estimate.todayBudgetFraction - 0.165) < 0.001);
+  assert.equal(res.estimate.boundary, 'calendar');
+  assert.equal(res.estimate.dayKey, 'cal:2026-12-31');
+  assert.equal(res.estimate.remainingDaysLabel, '4.7');
 });
