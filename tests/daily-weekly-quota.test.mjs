@@ -115,6 +115,19 @@ test('resolveDailyWeeklyQuota calendar boundary weights final day by remaining h
   assert.equal(resFinal.estimate.isFinalDay, true);
   assert.equal(resFinal.estimate.remainingDays, 1);
   assert.ok(Math.abs(resFinal.estimate.todayShareFraction - 0.11) < 1e-9);
+
+  // First calendar day of cycle (starts at 2026-12-28 17:05 -> calendarDayDiff=7) must cap remainingDays at 7 (never 7.71)
+  const firstDayEvening = new Date(2026, 11, 28, 19, 0, 0).getTime();
+  const resFirstDay = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.95, resetTimeMs: resetEvening },
+    now: firstDayEvening
+  });
+  assert.equal(resFirstDay.estimate.remainingDays, 7);
+  assert.equal(resFirstDay.estimate.dayStartFraction, 1);
+  assert.ok(Math.abs(resFirstDay.estimate.todayBudgetFraction - (1 / 7)) < 1e-9);
 });
 
 test('resolveDailyWeeklyQuota calendar budget mode carries over previous night closing fraction at local midnight', () => {
@@ -165,6 +178,31 @@ test('resolveDailyWeeklyQuota calendar budget mode carries over previous night c
   });
   assert.equal(day2Spent.estimate.dayStartFraction, 0.676);
   assert.ok(Math.abs(day2Spent.estimate.todayUsedFraction - 0.05) < 1e-9);
+  assert.equal(day2Spent.nextEntry.prevDayCloseFraction, 0.676);
+
+  // Switching from cycle mode to calendar mode mid-morning still preserves yesterday's closing snapshot via prevDayCloseFraction
+  const cycleMorning = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'cycle',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.65, resetTimeMs: resetEvening },
+    now: morn1231,
+    persistedEntry: day1.nextEntry,
+    decimalPlaces: 1
+  });
+  assert.equal(cycleMorning.nextEntry.prevDayCloseFraction, 0.676);
+  const switchedToCalendar = resolveDailyWeeklyQuota({
+    mode: 'budget',
+    boundary: 'calendar',
+    groupKey: 'gemini',
+    bucket: { window: 'weekly', fraction: 0.64, resetTimeMs: resetEvening },
+    now: morn1231 + 10 * 60_000,
+    persistedEntry: cycleMorning.nextEntry,
+    decimalPlaces: 1
+  });
+  assert.equal(switchedToCalendar.estimate.dayKey, 'cal:2026-12-31');
+  assert.equal(switchedToCalendar.estimate.dayStartFraction, 0.676);
+  assert.ok(Math.abs(switchedToCalendar.estimate.todayUsedFraction - 0.036) < 1e-9);
 });
 
 test('resolveDailyWeeklyQuota cycle budget mode locks Day 1 at 100% and tracks 1:1 deduction', () => {
@@ -214,7 +252,7 @@ test('resolveDailyWeeklyQuota cycle budget mode locks Day 1 at 100% and tracks 1
   assert.ok(Math.abs(second.estimate.todayUsedFraction - 0.10) < 1e-9);
 });
 
-test('resolveDailyWeeklyQuota cycle budget mode estimates missing Day 2 start once, locks 1:1 deduction, handles overage and rounding', () => {
+test('resolveDailyWeeklyQuota budget mode anchors cold Day 2 start directly to live remaining, locks 1:1 deduction, handles overage and rounding', () => {
   const cycleStart = Date.UTC(2026, 11, 29, 0, 0, 0);
   const resetTimeMs = cycleStart + 7 * DAY_MS;
 
@@ -230,23 +268,23 @@ test('resolveDailyWeeklyQuota cycle budget mode estimates missing Day 2 start on
   assert.equal(cold.dirty, true);
   assert.equal(cold.estimate.dayIndex, 2);
   assert.equal(cold.estimate.remainingWholeDays, 6);
-  const expectedStart = 1 - 0.16 * (1 / 1.5);
-  assert.ok(Math.abs(cold.estimate.dayStartFraction - expectedStart) < 1e-9);
-  assert.ok(Math.abs(cold.estimate.todayBudgetFraction - (expectedStart / 6)) < 1e-9);
+  assert.equal(cold.estimate.dayStartFraction, 0.84);
+  assert.equal(cold.estimate.todayUsedFraction, 0);
+  assert.ok(Math.abs(cold.estimate.todayBudgetFraction - (0.84 / 6)) < 1e-9);
 
-  // Spend 10% more 10 minutes later -> must keep locked dayStartFraction and deduct 1:1 into overage
+  // Spend 15% more 10 minutes later -> must keep locked dayStartFraction and deduct 1:1 into overage
   const spent = resolveDailyWeeklyQuota({
     mode: 'budget',
     boundary: 'cycle',
     groupKey: 'gemini',
-    bucket: { window: 'weekly', fraction: 0.74, resetTimeMs },
+    bucket: { window: 'weekly', fraction: 0.69, resetTimeMs },
     now: cycleStart + 1.5 * DAY_MS + 600_000,
     persistedEntry: cold.nextEntry,
     decimalPlaces: 1
   });
   assert.equal(spent.estimate.dayStartFraction, cold.estimate.dayStartFraction);
   assert.equal(spent.estimate.isOverBudget, true);
-  assert.ok(Math.abs(spent.estimate.overBudgetFraction - (cold.estimate.todayRemainingFraction - 0.10) * -1) < 1e-9);
+  assert.ok(Math.abs(spent.estimate.overBudgetFraction - (0.15 - cold.estimate.todayBudgetFraction)) < 1e-9);
 
   // Tiny negative remaining that rounds to 0% at decimalPlaces=0 must not show over-budget 0%
   const lockedEntry = {

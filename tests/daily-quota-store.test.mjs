@@ -51,7 +51,7 @@ test('daily-quota-store persists valid entries atomically, tracks dayKey/lastFra
     assert.equal(closeUpdate.changed, true);
     assert.equal(closeUpdate.state.entries.gemini.lastFraction, 0.91);
 
-    // Rollover to next calendar day replaces old entry cleanly
+    // Rollover to next calendar day replaces old entry cleanly and persists prevDayClose snapshot
     const day3 = store.upsertEntry('gemini', {
       cycleKey: '5995408',
       dayIndex: 3,
@@ -59,6 +59,8 @@ test('daily-quota-store persists valid entries atomically, tracks dayKey/lastFra
       dayStartFraction: 0.91,
       lastFraction: 0.91,
       lastObservedAt: 1798709217000,
+      prevDayCloseFraction: 0.91,
+      prevDayCloseAt: 1798629999000,
       updatedAt: 1798709217000
     });
     assert.equal(day3.changed, true);
@@ -68,6 +70,8 @@ test('daily-quota-store persists valid entries atomically, tracks dayKey/lastFra
     assert.equal(reloaded.get().entries.gemini.dayKey, 'cal:2026-12-31');
     assert.equal(reloaded.get().entries.gemini.dayStartFraction, 0.91);
     assert.equal(reloaded.get().entries.gemini.lastFraction, 0.91);
+    assert.equal(reloaded.get().entries.gemini.prevDayCloseFraction, 0.91);
+    assert.equal(reloaded.get().entries.gemini.prevDayCloseAt, 1798629999000);
     assert.equal(JSON.parse(readFileSync(file, 'utf8')).version, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });

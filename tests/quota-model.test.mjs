@@ -254,6 +254,8 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /resolveDailyWeeklyQuota/);
   assert.match(script, /agy-quota-daily-band/);
   assert.match(script, /agy-quota-daily-val/);
+  assert.match(script, /dailyQuotaBudgetTooltip/);
+  assert.match(script, /dailyQuotaLiveTooltip/);
   assert.match(script, /__agyQuotaSaveDailyState/);
   assert.match(script, /syncDailyBaselines/);
   assert.match(script, /MIN_SPIN_MS/);
