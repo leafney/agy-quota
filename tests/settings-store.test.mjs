@@ -22,7 +22,7 @@ test('settings-store defaults to English and persists valid updates atomically',
 
     let notified = null;
     store.subscribe(next => { notified = next; });
-    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', indicatorStatusPulseEnabled: true, sidebarQuotaCardEnabled: true, windowsDesktopShortcutMode: 'create_separate', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'cycle', unknownField: 'ignored' });
+    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', indicatorStatusPulseEnabled: true, sidebarQuotaCardEnabled: true, turnMetricsEnabled: true, windowsDesktopShortcutMode: 'create_separate', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'cycle', unknownField: 'ignored' });
 
     assert.equal(notified.enabled, false);
     assert.equal(notified.language, 'zh-CN');
@@ -36,6 +36,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(notified.windowsDesktopShortcutMode, 'create_separate');
     assert.equal(notified.sidebarQuotaCardEnabled, true);
     assert.equal(notified.indicatorStatusPulseEnabled, true);
+    assert.equal(notified.turnMetricsEnabled, true);
     assert.equal('unknownField' in notified, false);
 
     const reloaded = createSettingsStore(file);
@@ -51,6 +52,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(reloaded.get().windowsDesktopShortcutMode, 'create_separate');
     assert.equal(reloaded.get().sidebarQuotaCardEnabled, true);
     assert.equal(reloaded.get().indicatorStatusPulseEnabled, true);
+    assert.equal(reloaded.get().turnMetricsEnabled, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -64,7 +66,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', indicatorStatusPulseEnabled: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', popoverDailyWeeklyQuotaBoundary: 'hourly', haloEnabled: 'yes', sidebarRunningTone: 'neon', sidebarQuotaCardEnabled: 'yes', windowsDesktopShortcutEnabled: 'yes', windowsDesktopShortcutMode: 'invalid_mode', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', indicatorStatusPulseEnabled: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', popoverDailyWeeklyQuotaBoundary: 'hourly', haloEnabled: 'yes', sidebarRunningTone: 'neon', sidebarQuotaCardEnabled: 'yes', turnMetricsEnabled: 'yes', windowsDesktopShortcutEnabled: 'yes', windowsDesktopShortcutMode: 'invalid_mode', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
     assert.equal(store.get().indicatorPalette, 'semantic');
@@ -76,6 +78,7 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     assert.equal(store.get().sidebarRunningEnabled, true);
     assert.equal(store.get().sidebarQuotaCardEnabled, false);
     assert.equal(store.get().indicatorStatusPulseEnabled, false);
+    assert.equal(store.get().turnMetricsEnabled, false);
     assert.equal(store.get().sidebarRunningTone, 'teal');
     assert.equal(store.get().composerGitBarEnabled, true);
     assert.equal(store.get().windowsDesktopShortcutEnabled, false);
