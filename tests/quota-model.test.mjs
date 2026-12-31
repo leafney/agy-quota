@@ -226,6 +226,9 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /routeSyncRaf/);
   assert.match(script, /tapCloudCodeService/);
   assert.match(script, /untapCloudCodeService/);
+  assert.match(script, /attachObserverAndSync/);
+  assert.match(script, /DOMContentLoaded/);
+  assert.match(script, /document\.head \|\| document\.documentElement/);
   assert.match(script, /readTriggerModelLabel/);
   assert.match(script, /agy-quota-row-disabled/);
   assert.match(script, /syncSidebarQuotaCard/);
