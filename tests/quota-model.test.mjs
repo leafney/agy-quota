@@ -231,7 +231,9 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /syncSidebarQuotaCard/);
   assert.match(script, /agy-quota-side-card/);
   assert.match(script, /evaluateSessionStatus/);
-  assert.match(script, /agy-quota-ring-box/);
+  assert.doesNotMatch(script, /agy-quota-ring-box/);
+  assert.match(script, /agy-quota-status-slot/);
+  assert.match(script, /agy-quota-status-dot/);
   assert.doesNotMatch(script, /\bextractConversationId\b/);
   assert.match(script, /Boolean\(currentConversationId\(\)\)/);
   assert.match(script, /resolveDailyWeeklyQuota/);
