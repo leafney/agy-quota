@@ -72,8 +72,14 @@ async function main() {
           mode: nextMode,
           appPath
         });
-        if (!shortcutResult.ok && nextEnabled && typeof patch.windowsDesktopShortcutEnabled === 'boolean') {
-          settingsStore.update({ ...patch, windowsDesktopShortcutEnabled: false });
+        if (!shortcutResult.ok && nextEnabled) {
+          const rollbackPatch = { ...patch };
+          if (typeof patch.windowsDesktopShortcutEnabled === 'boolean') {
+            rollbackPatch.windowsDesktopShortcutEnabled = false;
+          } else {
+            delete rollbackPatch.windowsDesktopShortcutMode;
+          }
+          settingsStore.update(rollbackPatch);
           return { ...getStatus(), shortcutResult };
         }
         settingsStore.update(patch);

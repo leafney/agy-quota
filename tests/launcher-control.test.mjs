@@ -262,18 +262,21 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   // Non-Windows rejects cleanly
   assert.equal(syncWindowsDesktopShortcut({ enabled: true, platform: 'darwin' }).reason, 'unsupported');
 
-  // Default mode (patch_native): patches native shortcuts in place and cleans any separate icon
+  // Default mode (patch_native): patches native shortcuts in place first, then cleans any separate icon
+  const patchCalls = [];
   const patched = syncWindowsDesktopShortcut({
     enabled: true,
     platform: 'win32',
     runPs: (script) => {
       if (script.includes('ConvertTo-Json') && script.includes('$patched')) {
+        patchCalls.push('patch');
         return JSON.stringify({
           patched: ['C:\\Users\\Jason\\Desktop\\Antigravity.lnk'],
           already: ['C:\\Users\\Jason\\AppData\\Roaming\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Antigravity.lnk'],
           skipped: []
         });
       }
+      if (script.includes('Remove-Item')) patchCalls.push('remove');
       return '';
     }
   });
@@ -282,30 +285,43 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
   assert.equal(patched.mode, 'patch_native');
   assert.equal(patched.patchedCount, 1);
   assert.equal(patched.alreadyCount, 1);
+  assert.deepEqual(patchCalls, ['patch', 'remove']);
 
+  // Failed patch_native must NOT remove existing separate icon
+  const failedPatchCalls = [];
   const noNative = syncWindowsDesktopShortcut({
     enabled: true,
     mode: 'patch_native',
     platform: 'win32',
-    runPs: () => JSON.stringify({ patched: [], already: [], skipped: [] })
+    runPs: (script) => {
+      failedPatchCalls.push(script.includes('Remove-Item') ? 'remove' : 'patch');
+      return JSON.stringify({ patched: [], already: [], skipped: [] });
+    }
   });
   assert.equal(noNative.ok, false);
   assert.equal(noNative.reason, 'no-native-shortcut');
+  assert.deepEqual(failedPatchCalls, ['patch']);
 
-  // Missing exe fails cleanly without throwing in create_separate mode
+  // Missing exe fails cleanly without restoring existing native shortcuts
+  const failedCreateCalls = [];
   const missingRes = syncWindowsDesktopShortcut({
     enabled: true,
     mode: 'create_separate',
     platform: 'win32',
     env: {},
     exists: () => false,
-    runPs: () => ''
+    runPs: (script) => {
+      if (script.includes('$restored')) failedCreateCalls.push('restore');
+      return '';
+    }
   });
   assert.equal(missingRes.ok, false);
   assert.equal(missingRes.reason, 'exe-not-found');
+  assert.deepEqual(failedCreateCalls, []);
 
-  // Create separate icon passes expected env variables including custom icon path
+  // Create separate icon creates first, then restores native shortcuts
   let capturedCreateEnv = null;
+  const createCalls = [];
   const created = syncWindowsDesktopShortcut({
     enabled: true,
     mode: 'create_separate',
@@ -313,15 +329,18 @@ test('Windows path/version detection, relaunch script, and desktop shortcut togg
     appPath: winExe,
     runPs: (script, opts) => {
       if (script.includes('AGY_WIN_ICON_PATH')) {
+        createCalls.push('create');
         capturedCreateEnv = opts.env;
         return 'C:\\Users\\Jason\\Desktop\\Antigravity (Quota).lnk';
       }
+      if (script.includes('$restored')) createCalls.push('restore');
       return JSON.stringify({ restored: [], skipped: [] });
     }
   });
   assert.equal(created.ok, true);
   assert.equal(created.action, 'created');
   assert.equal(created.mode, 'create_separate');
+  assert.deepEqual(createCalls, ['create', 'restore']);
   assert.equal(created.iconPath, DEFAULT_WINDOWS_SHORTCUT_ICON);
   assert.equal(capturedCreateEnv.AGY_WIN_EXE_PATH, winExe);
   assert.equal(capturedCreateEnv.AGY_WIN_SHORTCUT_NAME, 'Antigravity (Quota)');
