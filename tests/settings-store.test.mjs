@@ -17,10 +17,11 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(store.get().autoUpdateCheckEnabled, true);
     assert.equal(store.get().composerUpdateBadgeEnabled, false);
     assert.equal(store.get().popoverDailyWeeklyQuotaMode, 'off');
+    assert.equal(store.get().popoverDailyWeeklyQuotaBoundary, 'calendar');
 
     let notified = null;
     store.subscribe(next => { notified = next; });
-    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', unknownField: 'ignored' });
+    store.update({ enabled: false, language: 'zh-CN', decimalPlaces: 2, contextRingEnabled: false, haloTone: 'monochrome', autoUpdateCheckEnabled: false, composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'cycle', unknownField: 'ignored' });
 
     assert.equal(notified.enabled, false);
     assert.equal(notified.language, 'zh-CN');
@@ -30,6 +31,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(notified.autoUpdateCheckEnabled, false);
     assert.equal(notified.composerUpdateBadgeEnabled, true);
     assert.equal(notified.popoverDailyWeeklyQuotaMode, 'budget');
+    assert.equal(notified.popoverDailyWeeklyQuotaBoundary, 'cycle');
     assert.equal('unknownField' in notified, false);
 
     const reloaded = createSettingsStore(file);
@@ -41,6 +43,7 @@ test('settings-store defaults to English and persists valid updates atomically',
     assert.equal(reloaded.get().autoUpdateCheckEnabled, false);
     assert.equal(reloaded.get().composerUpdateBadgeEnabled, true);
     assert.equal(reloaded.get().popoverDailyWeeklyQuotaMode, 'budget');
+    assert.equal(reloaded.get().popoverDailyWeeklyQuotaBoundary, 'cycle');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -54,12 +57,13 @@ test('settings-store sanitizes invalid values and recovers from corrupt JSON', (
     const store = createSettingsStore(file);
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
-    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', haloEnabled: 'yes', sidebarRunningTone: 'neon', windowsDesktopShortcutEnabled: 'yes', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
+    store.update({ language: 'fr', indicatorPeriod: 'yearly', indicatorPalette: 'invalid', indicatorShowLabels: 'yes', popoverDailyWeeklyQuotaMode: 'monthly', popoverDailyWeeklyQuotaBoundary: 'hourly', haloEnabled: 'yes', sidebarRunningTone: 'neon', windowsDesktopShortcutEnabled: 'yes', autoUpdateCheckEnabled: 'no', composerUpdateBadgeEnabled: 1 });
     assert.equal(store.get().language, 'en');
     assert.equal(store.get().indicatorPeriod, 'both');
     assert.equal(store.get().indicatorPalette, 'semantic');
     assert.equal(store.get().indicatorShowLabels, false);
     assert.equal(store.get().popoverDailyWeeklyQuotaMode, 'off');
+    assert.equal(store.get().popoverDailyWeeklyQuotaBoundary, 'calendar');
     assert.equal(store.get().haloEnabled, false);
     assert.equal(store.get().contextRingEnabled, false);
     assert.equal(store.get().sidebarRunningEnabled, true);

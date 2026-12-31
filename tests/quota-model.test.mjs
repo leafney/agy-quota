@@ -177,9 +177,9 @@ test('hasExpiredQuotaWindow detects crossed reset boundary for non-full buckets'
 test('buildRendererInjectionScript compiles cleanly and preserves refresh feedback and update badge hooks', () => {
   const script = buildRendererInjectionScript({
     version: '1.1.0',
-    initialSettings: { composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget' },
+    initialSettings: { composerUpdateBadgeEnabled: true, popoverDailyWeeklyQuotaMode: 'budget', popoverDailyWeeklyQuotaBoundary: 'calendar' },
     initialUpdate: { phase: 'available', latestVersion: '1.2.0', hasUndismissedBanner: true },
-    initialDailyState: { version: 1, entries: { gemini: { cycleKey: '5995408', dayIndex: 2, dayStartFraction: 0.99, updatedAt: 1798622817000 } } }
+    initialDailyState: { version: 1, entries: { gemini: { cycleKey: '5995408', dayIndex: 2, dayKey: 'cal:2026-12-31', dayStartFraction: 0.99, lastFraction: 0.95, lastObservedAt: 1798622817000, updatedAt: 1798622817000 } } }
   });
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /EVENT_REFRESH_DEBOUNCE_MS/);
@@ -210,10 +210,14 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(html, /composerUpdateBadgeEnabled/);
   assert.match(html, /popoverDailyQuotaGroup/);
   assert.match(html, /popoverDailyWeeklyQuotaMode/);
+  assert.match(html, /popoverDailyBoundaryRow/);
+  assert.match(html, /popoverDailyBoundaryGroup/);
+  assert.match(html, /popoverDailyWeeklyQuotaBoundary/);
   assert.ok(
     html.indexOf("value: 'off'") < html.indexOf("value: 'live'")
     && html.indexOf("value: 'live'") < html.indexOf("value: 'budget'")
   );
+  assert.ok(html.indexOf("value: 'calendar'") < html.indexOf("value: 'cycle'"));
   assert.match(html, /windowsDesktopShortcutEnabled/);
   assert.match(html, /shortcutFeedback/);
   assert.match(html, /startupSection/);
