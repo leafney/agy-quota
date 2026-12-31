@@ -228,6 +228,8 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /untapCloudCodeService/);
   assert.match(script, /readTriggerModelLabel/);
   assert.match(script, /agy-quota-row-disabled/);
+  assert.match(script, /syncSidebarQuotaCard/);
+  assert.match(script, /agy-quota-side-card/);
   assert.match(script, /resolveDailyWeeklyQuota/);
   assert.match(script, /agy-quota-daily-band/);
   assert.match(script, /agy-quota-daily-val/);
@@ -256,6 +258,7 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.ok(html.indexOf("value: 'calendar'") < html.indexOf("value: 'cycle'"));
   assert.match(html, /windowsDesktopShortcutEnabled/);
   assert.match(html, /windowsDesktopShortcutMode/);
+  assert.match(html, /sidebarQuotaCardEnabled/);
   assert.match(html, /desktopShortcutModeGroup/);
   assert.ok(html.indexOf("value: 'patch_native'") < html.indexOf("value: 'create_separate'"));
   assert.match(html, /shortcutFeedback/);
