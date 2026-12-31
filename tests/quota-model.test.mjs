@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   classifySidebarConversationState,
   cleanModelLabel,
+  createModelGroupMatcher,
   extractGroupModelNames,
   formatCompactTokens,
   formatPercent,
@@ -80,6 +81,10 @@ test('resolveModelQuotaGroup maps Gemini, Claude/GPT, Orchestrator, and descript
   assert.equal(resolveModelQuotaGroup('Orchestrator (Claude)', groups), 'claude');
   assert.equal(resolveModelQuotaGroup('Nebula Alpha (高)', groups), 'codename');
   assert.equal(resolveModelQuotaGroup('Custom Unknown', groups), '');
+
+  const embedded = new Function(`return (${createModelGroupMatcher.toString()});`)()();
+  assert.equal(embedded.resolveModelQuotaGroup('Nebula Alpha (高)', groups), 'codename');
+  assert.equal(embedded.cleanModelLabel('选择模型：Gemini Neon (极高)'), 'Gemini Neon (极高)');
 });
 
 test('summarizeQuotaGroups retains disabled paused 5h bucket while preferring active weekly window in auto mode', () => {
