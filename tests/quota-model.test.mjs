@@ -245,6 +245,7 @@ test('buildRendererInjectionScript compiles cleanly and preserves refresh feedba
   assert.match(script, /agy-quota-status-slot/);
   assert.match(script, /agy-quota-status-dot/);
   assert.match(script, /clk\.cid !== cid/);
+  assert.match(script, /haloGroupByCard\.get\(card\)/);
   assert.match(script, /onNetworkChange/);
   assert.match(script, /\.agy-quota-status-dot\{animation:none\}/);
   assert.doesNotMatch(script, /\bextractConversationId\b/);
